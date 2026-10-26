@@ -1,0 +1,30 @@
+let m = {mut i=0; mut funcs=`None()};
+loop if m.i >= 10 then
+    `Break()
+else (
+    let x = m.i * m.i;
+    m.i <- m.i + 1;
+    let f = fun q -> (print x;);
+    m.funcs <- `Some(f, m.funcs);
+    `Continue()
+);
+
+loop match m.funcs with
+| `None -> `Break()
+| `Some(f, tail) -> (
+    f();
+    m.funcs <- tail;
+    `Continue()
+);
+
+####
+81
+64
+49
+36
+25
+16
+9
+4
+1
+0

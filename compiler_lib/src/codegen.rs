@@ -258,10 +258,16 @@ fn compile(ctx: &mut Context<'_>, expr: &ast::SExpr) -> Result<js::Expr, ICE> {
             }
         }
         ast::Expr::Loop(e) => {
-            let lhs = js::var("loop".to_string());
-            let rhs = compile(ctx, &e.body)?;
-            let rhs = js::func(js::var("_".to_string()), "_2".to_string(), rhs);
-            js::call(lhs, rhs)
+            // Compile the body with its own scope object so that each iteration gets fresh
+            // variables, rather than closures created in different iterations sharing them.
+            let rhs = ctx.fn_scope(|ctx| {
+                let mut new_scope_name = ctx.new_scope_name();
+                swap(&mut new_scope_name, &mut ctx.scope_var_name);
+                let body = compile(ctx, &e.body);
+                swap(&mut new_scope_name, &mut ctx.scope_var_name);
+                Ok::<_, ICE>(js::func(js::var("_".to_string()), new_scope_name, body?))
+            })?;
+            js::call(js::var("loop".to_string()), rhs)
         }
         ast::Expr::Match(e) => {
             let match_compiled = compile(ctx, &e.expr.0)?;
