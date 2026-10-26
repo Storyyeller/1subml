@@ -411,12 +411,12 @@ impl<'a> Typeck<'a> {
             }
             Loop(e) => {
                 let ucd = UCaseData::new(vec![
-                    (self.strings.get_or_intern_static("Break"), TOP),
+                    (self.strings.get_or_intern_static("Break"), bound),
                     (self.strings.get_or_intern_static("Continue"), TOP),
                 ]);
 
-                let bound = self.core.new_use(UTypeHead::UCase(ucd), expr.1);
-                self.check_expr(&e.body, bound)?;
+                let body_bound = self.core.new_use(UTypeHead::UCase(ucd), expr.1);
+                self.check_expr(&e.body, body_bound)?;
             }
             Match(e) => {
                 let mut tp = self.type_parser();

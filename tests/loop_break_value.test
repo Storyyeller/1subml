@@ -1,0 +1,6 @@
+let r = {mut i=0};
+let n: int = loop if r.i >= 5 then `Break (r.i * 10) else (r.i <- r.i + 1; `Continue 0);
+print n + 1;
+
+####
+51

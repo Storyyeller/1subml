@@ -1,0 +1,20 @@
+let x = loop `Break "hello";
+let f: int -> int = fun y -> y;
+print f x;
+
+####
+TypeError: Value is required to have type int here:
+let x = loop `Break "hello";
+let f: int -> int = fun y -> y;
+       ^~~                      
+print f x;
+However, that value may have type str here:
+let x = loop `Break "hello";
+                    ^~~~~~~  
+let f: int -> int = fun y -> y;
+print f x;
+Hint: To narrow down the cause of the type mismatch, consider adding an explicit type annotation here:
+let x: _ = loop `Break "hello";
+     +++                        
+let f: int -> int = fun y -> y;
+print f x;
