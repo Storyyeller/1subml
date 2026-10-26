@@ -153,7 +153,20 @@ impl<'a> ExhaustivenessChecker<'a> {
         MissingPattern { pattern, ignored }
     }
 
+    fn nonexhaustive_err(&self) -> SpannedError {
+        let mp = self.get_missing_pattern_expl();
+        let mut err = SpannedError::new1("SyntaxError: Match expression is not exhaustive.", self.match_span);
+        err.push_str(format!("Note: For example, {} may not be covered.", mp.pattern));
+        mp.print_ignored(&mut err);
+        err
+    }
+
     fn check(&mut self, mut active_paths: Vec<DPathId>, mut cases: Vec<CaseId>) -> Result<(), SpannedError> {
+        // This can happen at the top level if every case has a guard, since guarded cases are not passed in.
+        if cases.is_empty() {
+            return Err(self.nonexhaustive_err());
+        }
+
         // If any case is all wildcards, return ok
         if cases.iter().any(|a| {
             let case = &self.cases[a.i()];
@@ -232,12 +245,7 @@ impl<'a> ExhaustivenessChecker<'a> {
             for t in self.dnodes[p.i()].required_tags.iter() {
                 if !cases_by_tag.m.contains_key(t) {
                     self.context_stack.push((p, *t));
-                    let mp = self.get_missing_pattern_expl();
-
-                    let mut err = SpannedError::new1("SyntaxError: Match expression is not exhaustive.", self.match_span);
-                    err.push_str(format!("Note: For example, {} may not be covered.", mp.pattern));
-                    mp.print_ignored(&mut err);
-                    return Err(err);
+                    return Err(self.nonexhaustive_err());
                 }
             }
 

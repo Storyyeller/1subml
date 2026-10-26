@@ -1,0 +1,12 @@
+let f = fun x -> match x with
+| `A a when a > 0 -> 1
+;
+f (`A 3);
+
+####
+SyntaxError: Match expression is not exhaustive.
+let f = fun x -> match x with
+                 ^~~~~~~      
+| `A a when a > 0 -> 1
+;
+Note: For example, _ may not be covered.
