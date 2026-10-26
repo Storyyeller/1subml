@@ -1,0 +1,7 @@
+let `A x = `A 1;
+let {a=`B (y, `C z); b} = {a=`B (2, `C 3); b=4};
+let f = fun v -> (let `Wrap {w} = v; w + 1);
+print x, y, z, b, f (`Wrap {w=5});
+
+####
+1 2 3 4 6

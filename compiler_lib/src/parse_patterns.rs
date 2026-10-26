@@ -482,17 +482,18 @@ pub fn parse_match_cases<'a>(
 
 pub fn parse_unconditional_match(
     pat: &ast::LetPattern,
+    rhs_span: Span,
     parser: &mut TypeParser<'_>,
 ) -> Result<(Use, BindingTypes), SpannedError> {
     let mut merged = PatternNode::new();
 
     let mut out = PatternOut::new();
-    merged.add_pattern(pat, CaseId::MAX, parser, &mut out)?;
+    merged.add_pattern(pat, CaseId::new(0), parser, &mut out)?;
 
-    let edata = ExhaustivenessResult {
-        covers: HashMap::new(),
-        nonexhaustive_wildcard_reasons: HashMap::new(),
-    };
+    // There is only one case, so this can't fail, but we still need the result to mark
+    // variants as closed (without it, e.g. `let `A x = `B 1` would be accepted).
+    let cases = vec![(rhs_span, false, out.decisions)];
+    let edata = check_exhaustiveness(rhs_span, parser.strings, &merged, cases)?;
 
     let ty = to_type(&merged, parser.core, &edata, parser.scopelvl)?;
     Ok((ty, out.bindings.bindings))

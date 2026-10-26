@@ -651,7 +651,7 @@ impl<'a> Typeck<'a> {
             }
         } else {
             let mut tp = self.type_parser();
-            let (bound, bindings) = parse_unconditional_match(lhs, &mut tp)?;
+            let (bound, bindings) = parse_unconditional_match(lhs, expr.1, &mut tp)?;
 
             // Important: The RHS of a let needs to be evaluated *before* we add the bindings from the LHS
             self.check_expr(expr, bound)?;
