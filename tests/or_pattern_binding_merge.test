@@ -1,0 +1,26 @@
+let f = fun v -> match v with
+| `A {x; y} when x > 10
+| `B (y, x)
+| `C (`D x, y) -> (x, y)
+| `C (`E z, w) -> (z * 100, w)
+| `A {x; y} -> (x - 1, y - 1);
+
+print (f `A {x=20; y=3});
+print (f `A {x=2; y=3});
+print (f `B (5, 6));
+print (f `C (`D 7, 8));
+print (f `C (`E 7, 8));
+
+let g = fun v -> match v with
+| (`A x, `A y) -> x + y
+| (`A x, `B y) -> x * y
+| (`B x, _) -> x;
+print (g (`A 2, `A 3)), (g (`A 2, `B 3)), (g (`B 9, `A 0));
+
+####
+(20, 3)
+(1, 2)
+(6, 5)
+(7, 8)
+(700, 8)
+5 6 9

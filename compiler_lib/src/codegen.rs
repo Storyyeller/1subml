@@ -303,17 +303,20 @@ fn compile(ctx: &mut Context<'_>, expr: &ast::SExpr) -> Result<js::Expr, ICE> {
             let mut branches = Vec::new();
             for (cases, rhs_expr) in processed {
                 // First check whether any bindings are different for different cases
-                let mut binding_lists = HashMap::new();
+                // Use OrderedMap so that temp vars are created in a deterministic order.
+                let mut binding_lists = OrderedMap::new();
                 for case in cases.iter() {
                     for (name, expr) in case.bindings.iter() {
-                        binding_lists.entry(*name).or_insert_with(Vec::new).push(expr);
+                        binding_lists.entry_or_insert_with(*name, Vec::new).push(expr);
                     }
                 }
-                // Remove bindings which aren't defined in all cases.
-                binding_lists.retain(|_, lists| lists.len() == cases.len());
                 let mut merged_bindings = Vec::new();
                 let mut bindings_to_assign = HashMap::new();
                 for (name, lists) in binding_lists.into_iter() {
+                    // Skip bindings which aren't defined in all cases.
+                    if lists.len() != cases.len() {
+                        continue;
+                    }
                     let first = lists[0];
                     if lists.iter().all(|e| e == &first) {
                         merged_bindings.push((name, first.clone()));
