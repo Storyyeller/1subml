@@ -7,6 +7,7 @@ mod codegen;
 mod coercion;
 mod core;
 mod exhaustiveness;
+#[rustfmt::skip]
 mod grammar;
 mod instantiate;
 mod introspect_types;
