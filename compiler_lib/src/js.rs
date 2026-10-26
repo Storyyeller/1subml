@@ -472,6 +472,7 @@ impl Expr2 {
             }
             Self::Ternary(cond, e1, e2) => {
                 cond.add_parens();
+                cond.ensure(LOGICAL_OR);
                 e1.add_parens();
                 e1.ensure(ASSIGN);
                 e2.add_parens();

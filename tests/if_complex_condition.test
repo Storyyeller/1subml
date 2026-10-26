@@ -1,0 +1,20 @@
+let a = true;
+let b = false;
+let c = true;
+print (if (if a then b else c) then 1 else 2);
+
+let f = fun x -> x;
+let g = fun b -> b;
+print (f (if (let y = g true; y) then 1 else 2));
+
+let m = fun v -> (if (match v with | `A -> true | `B -> false) then "yes" else "no");
+print (m `A ()), (m `B ());
+
+let r = {mut x = false};
+print (if (r.x <- true) then "old true" else "old false"), r.x;
+
+####
+2
+1
+yes no
+old false true
