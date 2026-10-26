@@ -19,7 +19,7 @@ export {
     has: [K]. (map[any<-K; any<-never], K) -> bool;
     set: [K; V]. (map[any<-K; any<-V], K, V) -> any;
     get: [K; V]. (map[any<-K; V<-never], K) -> [`Some V | `None];
-    delete: [K]. (map[K; any<-never], K) -> any;
+    delete: [K]. (map[any<-K; any<-never], K) -> any;
 
     size: map[any<-never; any<-never] -> int;
     clear: map[any<-never; any<-never] -> any;

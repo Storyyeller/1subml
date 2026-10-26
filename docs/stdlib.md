@@ -270,8 +270,8 @@ import std.Dyn;
 let int_tag = Dyn.new ();
 let str_tag = Dyn.new ();
 
-let a: dyn = int_tag.wrap 42;
-let b: dyn = str_tag.wrap "hello";
+let a: Dyn.t = int_tag.wrap 42;
+let b: Dyn.t = str_tag.wrap "hello";
 
 print int_tag.unwrap a; // Some 42
 print int_tag.unwrap b; // None
@@ -287,7 +287,7 @@ import std.Vec;
 let int_tag = Dyn.new ();
 let str_tag = Dyn.new ();
 
-let v: Vec.t[dyn] = Vec.empty ();
+let v: Vec.t[Dyn.t] = Vec.empty ();
 Vec.push (v, int_tag.wrap 1);
 Vec.push (v, str_tag.wrap "two");
 Vec.push (v, int_tag.wrap 3);
@@ -296,8 +296,9 @@ Vec.push (v, int_tag.wrap 3);
 let describe = fun d ->
     match int_tag.unwrap d with
     | `Some n -> "int"
-    | `None -> match str_tag.unwrap d with
+    | `None -> (match str_tag.unwrap d with
         | `Some s -> "str"
         | `None -> "unknown"
+        )
     ;
 ```

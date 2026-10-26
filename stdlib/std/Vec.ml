@@ -10,8 +10,8 @@ let set = js!%({_0:v, _1:k, _2:val}) => {let i=Number(k); if (i >= 0 && i < v.le
 let push = js!%a => a._0.push(a._1)%;
 let pop = js!%a => a.length ? {_: 'Some', $: a.pop()} : {_: 'None'}%;
 
-let map = js!%a => a._0.map(a._1)%;
-let filter = js!%a => a._0.filter(a._1)%;
+let map = js!%a => a._0.map(x => a._1(x))%;
+let filter = js!%a => a._0.filter(x => a._1(x))%;
 
 export {
     alias t: vec;
