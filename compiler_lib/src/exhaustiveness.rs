@@ -175,7 +175,7 @@ impl<'a> ExhaustivenessChecker<'a> {
             return Ok(());
         }
 
-        // For each activate path, determine the number of ignores when splitting on it, and find
+        // For each active path, determine the number of ignores when splitting on it, and find
         // the best. At the same time, remove any paths where no cases have tags.
         let mut best = None;
         active_paths.retain(|p| {
@@ -228,7 +228,7 @@ impl<'a> ExhaustivenessChecker<'a> {
         // cases are added to the `ignored_cases` list. When a non-exhaustiveness error is
         // reported, `get_ignored_match` checks if any ignored case actually covers the
         // counterexample and adds a note suggesting the user split the case for precise checking.
-        // This means the checker may report false positives (claiming non-exhaustive when
+        // This means the checker may report false positives (claiming non-exhaustiveness when
         // wildcard cases do cover the case), but the note explains the situation to the user.
         let mut cases_by_tag = OrderedMap::new();
         cases.retain(|a| {
@@ -258,7 +258,7 @@ impl<'a> ExhaustivenessChecker<'a> {
         }
 
         // Now recursively check each tag
-        let ignore_len = self.ignored_cases.len();
+        let old_ignore_len = self.ignored_cases.len();
         for (t, new_cases) in cases_by_tag.into_iter() {
             self.context_stack.push((p, t));
             // Add in ignored wildcards
@@ -272,7 +272,7 @@ impl<'a> ExhaustivenessChecker<'a> {
 
             self.check(active_paths.clone(), new_cases)?;
             self.context_stack.pop();
-            self.ignored_cases.truncate(ignore_len);
+            self.ignored_cases.truncate(old_ignore_len);
         }
 
         // And recursively check wildcards
