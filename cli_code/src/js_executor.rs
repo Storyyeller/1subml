@@ -35,7 +35,11 @@ impl JsExecutor {
             fs::create_dir_all(cache_dir)?;
             let hash = self.hash_js_code(js_code);
             let cache_file = cache_dir.join(format!("{}.output", hash));
-            fs::write(&cache_file, result)
+            // Write to a temp file and rename so that concurrent tests never see a partial file.
+            let mut temp_file = tempfile::NamedTempFile::new_in(cache_dir)?;
+            temp_file.write_all(result.as_bytes())?;
+            temp_file
+                .persist(&cache_file)
                 .map_err(|e| anyhow!("Failed to write cache file {}: {}", cache_file.display(), e))?;
         }
         Ok(())

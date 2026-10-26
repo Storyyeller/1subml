@@ -16,3 +16,10 @@ sha2 = "0.10"
 anyhow = "1.0"
 tempfile = "3.0"
 similar = { version = "2.2", features = ["text"] }
+
+[dev-dependencies]
+datatest-stable = "0.3.3"
+
+[[test]]
+name = "run"
+harness = false

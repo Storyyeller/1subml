@@ -2,31 +2,13 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process;
+use std::path::Path;
 
-use clap::Parser;
-use cli_lib::js_executor::JsExecutor;
+use crate::js_executor::JsExecutor;
 use compiler_lib::{CompilationResult, FileProvider, State};
 use similar::TextDiff;
 
-#[derive(Parser)]
-#[command(name = "test_runner")]
-#[command(about = "Integration test runner for 1SubML")]
-struct Args {
-    /// Test files or directories to run
-    paths: Vec<PathBuf>,
-
-    /// Update expected outputs to match actual outputs
-    #[arg(short, long)]
-    update: bool,
-
-    /// Directory to cache JS execution results
-    #[arg(long, env = "ONESUBML_CACHE_DIR")]
-    cache_dir: Option<PathBuf>,
-}
-
-enum TestCase {
+pub enum TestCase {
     Single {
         code: String,
         expected: String,
@@ -53,7 +35,7 @@ impl FileProvider for MapFileProvider {
     }
 }
 
-fn parse_test_file(content: &str) -> TestCase {
+pub fn parse_test_file(content: &str) -> TestCase {
     let lines: Vec<&str> = content.lines().collect();
 
     // Check for REPL test
@@ -314,35 +296,44 @@ fn compare(actual: &str, expected: &str, section: Option<usize>) -> TestResult {
     }
 }
 
-fn print_diff(expected: &str, actual: &str) {
+fn format_diff(out: &mut String, expected: &str, actual: &str) {
     let diff = TextDiff::from_lines(expected, actual);
     let udiff = diff.unified_diff().header("expected", "actual").to_string();
     for line in udiff.lines() {
-        println!("    {}", line);
+        out.push_str("    ");
+        out.push_str(line);
+        out.push('\n');
     }
 }
 
-fn collect_test_files(paths: &[PathBuf]) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    for path in paths {
-        if path.is_dir() {
-            if let Ok(entries) = fs::read_dir(path) {
-                let mut dir_files: Vec<PathBuf> = entries
-                    .filter_map(|e| e.ok())
-                    .map(|e| e.path())
-                    .filter(|p| p.extension().is_some_and(|e| e == "test"))
-                    .collect();
-                dir_files.sort();
-                files.extend(dir_files);
+/// Runs a test and returns a description of the mismatch, including diffs, on failure.
+pub fn check_test(test: &TestCase, js_executor: &JsExecutor) -> Result<(), String> {
+    let mut out = String::new();
+    match run_test(test, js_executor) {
+        TestResult::Pass => return Ok(()),
+        TestResult::Fail {
+            section,
+            expected,
+            actual,
+        } => {
+            if let Some(s) = section {
+                out.push_str(&format!("Mismatch in section {}:\n", s));
+            } else {
+                out.push_str("Mismatch:\n");
             }
-        } else {
-            files.push(path.clone());
+            format_diff(&mut out, &expected, &actual);
+        }
+        TestResult::MultiFail(failures) => {
+            for (section, expected, actual) in &failures {
+                out.push_str(&format!("Mismatch in section {}:\n", section));
+                format_diff(&mut out, expected, actual);
+            }
         }
     }
-    files
+    Err(out)
 }
 
-fn update_test_file(path: &Path, test: &TestCase, js_executor: &JsExecutor) -> bool {
+pub fn update_test_file(path: &Path, test: &TestCase, js_executor: &JsExecutor) -> bool {
     let new_content = match test {
         TestCase::Single { code, .. } => {
             let mut state = State::new();
@@ -416,77 +407,5 @@ fn update_test_file(path: &Path, test: &TestCase, js_executor: &JsExecutor) -> b
         true
     } else {
         false
-    }
-}
-
-fn main() {
-    let args = Args::parse();
-    let js_executor = JsExecutor::new(args.cache_dir);
-    let test_files = collect_test_files(&args.paths);
-
-    if test_files.is_empty() {
-        eprintln!("No test files found");
-        process::exit(1);
-    }
-
-    if args.update {
-        // Update mode
-        let mut updated = 0;
-        for path in &test_files {
-            let content = fs::read_to_string(path).unwrap();
-            let test = parse_test_file(&content);
-            if update_test_file(path, &test, &js_executor) {
-                println!("  UPDATED  {}", path.display());
-                updated += 1;
-            } else {
-                println!("  OK       {}", path.display());
-            }
-        }
-        println!("\n{} files, {} updated", test_files.len(), updated);
-    } else {
-        // Run mode
-        println!("Running {} tests...", test_files.len());
-        let mut passed = 0;
-        let mut failed = 0;
-
-        for path in &test_files {
-            let content = fs::read_to_string(path).unwrap();
-            let test = parse_test_file(&content);
-            let result = run_test(&test, &js_executor);
-
-            match result {
-                TestResult::Pass => {
-                    println!("  PASS  {}", path.display());
-                    passed += 1;
-                }
-                TestResult::Fail {
-                    section,
-                    expected,
-                    actual,
-                } => {
-                    if let Some(s) = section {
-                        println!("  FAIL  {} (section {})", path.display(), s);
-                    } else {
-                        println!("  FAIL  {}", path.display());
-                    }
-                    print_diff(&expected, &actual);
-                    failed += 1;
-                }
-                TestResult::MultiFail(failures) => {
-                    let sections: Vec<String> = failures.iter().map(|(s, _, _)| s.to_string()).collect();
-                    println!("  FAIL  {} (sections {})", path.display(), sections.join(", "));
-                    for (section, expected, actual) in &failures {
-                        println!("    Section {}:", section);
-                        print_diff(expected, actual);
-                    }
-                    failed += 1;
-                }
-            }
-        }
-
-        println!("\n{} tests, {} passed, {} failed", passed + failed, passed, failed);
-        if failed > 0 {
-            process::exit(1);
-        }
     }
 }
