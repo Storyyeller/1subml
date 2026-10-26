@@ -1,0 +1,23 @@
+let f: [T]. {_0: T; _1: T} -> T = fun[T] x: (T, T) :: T -> x._1;
+let g: [T]. {_0: T; _01: T} -> T = f;
+let r: int = g {_0=1; _01=2};
+print r + 1;
+
+####
+TypeError: Value is required to have type [T]. {_0: T; _01: T} -> T here:
+let f: [T]. {_0: T; _1: T} -> T = fun[T] x: (T, T) :: T -> x._1;
+let g: [T]. {_0: T; _01: T} -> T = f;
+       ^~~~~~~~~~~~~~~~~~~~~~~~~      
+let r: int = g {_0=1; _01=2};
+print r + 1;
+However, that value may have type [T]. (T, T) -> T here:
+let f: [T]. {_0: T; _1: T} -> T = fun[T] x: (T, T) :: T -> x._1;
+       ^~~~~~~~~~~~~~~~~~~~~~~~                                  
+let g: [T]. {_0: T; _01: T} -> T = f;
+let r: int = g {_0=1; _01=2};
+Note: Type mismatch was detected starting from this expression:
+let f: [T]. {_0: T; _1: T} -> T = fun[T] x: (T, T) :: T -> x._1;
+let g: [T]. {_0: T; _01: T} -> T = f;
+                                   ^  
+let r: int = g {_0=1; _01=2};
+print r + 1;

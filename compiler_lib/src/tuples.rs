@@ -10,7 +10,10 @@ pub fn get_tuple_name(strings: &lasso::Rodeo, n: u32) -> Option<StringId> {
 }
 
 pub fn is_tuple_name(strings: &lasso::Rodeo, s: StringId) -> Option<u32> {
-    strings.resolve(&s).strip_prefix('_')?.parse().ok()
+    let digits = strings.resolve(&s).strip_prefix('_')?;
+    let n: u32 = digits.parse().ok()?;
+    // Only accept the canonical spelling, since e.g. _01 is a different field than _1.
+    if n.to_string() == digits { Some(n) } else { None }
 }
 
 pub fn is_partial_tuple_record(strings: &lasso::Rodeo, fields: impl Iterator<Item = StringId>) -> Option<u32> {
