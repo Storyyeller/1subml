@@ -150,7 +150,7 @@ PathType: ast::types::PathType = {
     <Spanned<Ident>> "/" <Spanned<Ident>> => ast::types::PathType::VarPair(<>),
 }
 PathTypeWithArgs: ast::types::PathTypeWithArgs = {
-    <path: Spanned<PathType>> <annot: KindAnnotation?> <args: Spanned<TypeArguments>> => 
+    <path: Spanned<PathType>> <annot: KindAnnotation?> <args: Spanned<TypeArguments>> =>
         ast::types::PathTypeWithArgs::new(path, annot, args),
 }
 NamedType: ast::types::TypeExpr = {
@@ -183,7 +183,7 @@ FuncArrow: bool = {
 FuncType: ast::types::TypeExpr = {
     <tparams: FuncTypeParamList?> <arg: Box<SNoFunType>> <is_id: FuncArrow> <ret: Box<SType>> => {
         let base_type = ast::types::TypeExpr::Func(tparams.unwrap_or_default(), arg, ret, is_id);
-        base_type 
+        base_type
     }
 }
 
@@ -253,7 +253,7 @@ TypeSubstitution = <Spanned<Ident>> "=" <SType>;
 TypeSubstitutions = "with" "[" <SepListTrail<TypeSubstitution, ";">> "]";
 TypeCoercion = ":>" <SType> <TypeSubstitutions?>;
 ParenTupleTypedOrCoerceExpr: ast::Expr = {
-    "(" <exprs: Spanned<SepList<SExpr, ",">>> <ascription: TypeAscription?> <coerce: TypeCoercion?> ")" => 
+    "(" <exprs: Spanned<SepList<SExpr, ",">>> <ascription: TypeAscription?> <coerce: TypeCoercion?> ")" =>
         ast::expr::paren_tuple_typed_or_coerce(ctx.strings, exprs, ascription, coerce),
 }
 
@@ -316,7 +316,8 @@ MultOpSub: (&'input str, (ast::expr::OpType, ast::expr::Op)) = {
             "%." => (ast::expr::FLOAT_OP, ast::expr::Op::Rem),
             _ => unreachable!(),
         })
-    }
+    },
+    <op: "/"> => (op, (ast::expr::INT_OP, ast::expr::Op::Div)),
 }
 MultOp: ast::Expr = BinOp<Spanned<MultExpr>, MultOpSub, Spanned<RevCallExpr>>;
 
@@ -340,7 +341,7 @@ CmpOpSub: (&'input str, (ast::expr::OpType, ast::expr::Op)) = {
             "<" => (ast::expr::INT_CMP, ast::expr::Op::Lt),
             "<=" => (ast::expr::INT_CMP, ast::expr::Op::Lte),
             ">" => (ast::expr::INT_CMP, ast::expr::Op::Gt),
-            ">=" => (ast::expr::INT_CMP, ast::expr::Op::Gte), 
+            ">=" => (ast::expr::INT_CMP, ast::expr::Op::Gte),
 
             "<." => (ast::expr::FLOAT_CMP, ast::expr::Op::Lt),
             "<=." => (ast::expr::FLOAT_CMP, ast::expr::Op::Lte),
@@ -424,7 +425,7 @@ LetPattern = {
 
 
 // Let patterns that don't allow function type annotations in trailing position.
-// These are needed for patterns which appear in a context that could be followed by "->", 
+// These are needed for patterns which appear in a context that could be followed by "->",
 // namely function arguments and match patterns.
 NoFunVarPattern: ast::VarPattern = {
     VarPatName (":" <SNoFunType>)? => ast::VarPattern(<>),
@@ -557,7 +558,7 @@ Statement: ast::Statement = {
     ImportStmt,
     <LetLHS> => ast::Statement::LetDef(<>),
     <LetRecLHS> => ast::Statement::LetRecDef(<>),
-    
+
     "mod" <Spanned<Ident>> <TypeAscription?> <ImplicitCoercionsOpt> "=" <SNoSemiExpr> => ast::Statement::ModuleDef(<>),
 
     <NewtypeDefStmt> => ast::Statement::NewtypeDef(<>),
