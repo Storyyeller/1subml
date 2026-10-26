@@ -1,0 +1,9 @@
+print "cost: ${1+1}";
+print "back`tick", "back\\slash", "quote\"d";
+let f = js!%x => `<${x}>`%;
+print (f "hi");
+
+####
+cost: ${1+1}
+back`tick back\slash quote"d
+<hi>

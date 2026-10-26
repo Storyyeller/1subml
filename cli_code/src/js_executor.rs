@@ -59,7 +59,7 @@ impl JsExecutor {
 
         let js_runtime = include_str!("../../site/js_runtime.js");
         let js_code = format!(
-            "{}\n{}\nexecute(String.raw`{}`);",
+            "{}\n{}\nexecute({});",
             js_runtime,
             r#"
 function execute(compiledCode) {
@@ -83,7 +83,7 @@ function execute(compiledCode) {
         process.exit(1);
     }
 }"#,
-            compiled_code.replace('`', "\\`")
+            js_string_literal(compiled_code)
         );
 
         temp_file.as_file().write_all(js_code.as_bytes())?;
@@ -128,4 +128,23 @@ function execute(compiledCode) {
             .map(|status| status.success())
             .unwrap_or(false)
     }
+}
+
+/// Returns a double quoted JS string literal that evaluates to `s`.
+fn js_string_literal(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            // Control characters, and line/paragraph separators for compatibility with older JS engines.
+            c if c < ' ' || c == '\u{2028}' || c == '\u{2029}' => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
