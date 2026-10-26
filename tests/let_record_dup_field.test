@@ -1,0 +1,12 @@
+let {a=x; a=y} = {a=1};
+print x;
+
+####
+SyntaxError: Repeated record pattern field name.
+let {a=x; a=y} = {a=1};
+          ^             
+print x;
+Note: Conflicts with previous definition here:
+let {a=x; a=y} = {a=1};
+     ^                  
+print x;

@@ -189,7 +189,9 @@ impl PatternNode {
                 let r = self.sub.make_record(*span)?;
                 r.coercion.add(hint, parser)?;
                 use ast::RecordPatternMember::*;
+                let mut dup_checker = DupNameChecker::new("record pattern field");
                 for (field_name, Field(field_pat)) in fields.iter() {
+                    dup_checker.add(field_name.0, field_name.1)?;
                     let sub = r
                         .fields
                         .entry_or_insert_with(field_name.0, || (field_name.1, Box::new(PatternNode::new())));
