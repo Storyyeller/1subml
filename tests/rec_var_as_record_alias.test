@@ -1,0 +1,6 @@
+let f = fun (x: rec a = {y: {alias t: a}}) -> x;
+
+####
+SyntaxError: Recursive type variables can't be used directly as record alias members.
+let f = fun (x: rec a = {y: {alias t: a}}) -> x;
+                                      ^

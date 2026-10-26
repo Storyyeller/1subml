@@ -1,0 +1,5 @@
+let f = fun (x: rec a = {alias t: a -> int; alias u: {z: a}; y: int}) -> x.y;
+print f {y=1};
+
+####
+1

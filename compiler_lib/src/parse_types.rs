@@ -378,6 +378,14 @@ impl<'a> TypeParser<'a> {
                         }
                         Alias(ty) => {
                             let (ty, kind) = self.parse_type_infer_kind(ty)?;
+                            // Alias members are inspected while materializing the record, which happens
+                            // before the placeholder node for a recursive type variable is filled in.
+                            if let ParsedTypeHead::RecVar(_) = ty.1 {
+                                return Err(SyntaxError::new1(
+                                    "SyntaxError: Recursive type variables can't be used directly as record alias members.",
+                                    ty.0,
+                                ));
+                            }
                             parsed_aliases.push((name, (name_span, (ty, kind))));
                         }
                     }
