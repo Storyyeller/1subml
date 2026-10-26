@@ -689,6 +689,7 @@ impl DeadCodeRemover {
                     // rhs is conditionally evaluated; its result is unused
                     let mut rhs_effects = Vec::new();
                     self.process_unused_expr(*rhs, &mut rhs_effects)?;
+                    rhs_effects.reverse();
 
                     if rhs_effects.is_empty() {
                         // rhs has no side effects, so the && is unnecessary
