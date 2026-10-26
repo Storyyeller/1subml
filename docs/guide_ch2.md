@@ -4,13 +4,13 @@
 
 ---
 
-1SubML's powerful type inference means that no type annotations are required except in a few specific cases. However, even when type annotations are not necessary, it can be helpful to add type annotations in order to clarify intent in the code and help narrow down the scope of type errors if there is a type error. 
+1SubML's powerful type inference means that no type annotations are required except in a few specific cases. However, even when type annotations are not necessary, it can be helpful to add type annotations in order to clarify intent in the code and help narrow down the scope of type errors if there is a type error.
 
 ## Where can I put type annotations?
 
 First off, expressions can manually be annotated with a type via `(expr: type)`, e.g. `(24: int)` or `(fun x -> x: str -> str)`.
 
-Second, type annotations can be added to any variable pattern, e.g. `let a: int = 43;`. This applies to anywhere that variable patterns can appear, including `let` bindings, `match` cases, function arguments, and nested within other patterns. 
+Second, type annotations can be added to any variable pattern, e.g. `let a: int = 43;`. This applies to anywhere that variable patterns can appear, including `let` bindings, `match` cases, function arguments, and nested within other patterns.
 
 ```ocaml
 let (a: int, b: str, c, d: float) = (1, "", "", 3.2);
@@ -48,7 +48,7 @@ When the return type annotation is itself a function type (e.g. `int -> int`), i
 
 
 ```ocaml
-let add_curried = fun a: int :: (int -> int) -> 
+let add_curried = fun a: int :: (int -> int) ->
     fun b: int :: int -> a + b;
 
 print (add_curried 4) 22; // 26
@@ -69,7 +69,7 @@ Note that this differs from the "any" type of some other languages, where "any" 
 
 * Record types: `{field1: int; field2: str; mut field3: float; mut field4: float <- never}`
 
-Mutable fields have two associated types, the type that can be *read* from the field, and the type that can be *written* to the field. If you specify a single type (e.g. `mut a: float`), it will be used as both the read and write type. 
+Mutable fields have two associated types, the type that can be *read* from the field, and the type that can be *written* to the field. If you specify a single type (e.g. `mut a: float`), it will be used as both the read and write type.
 
 In rare cases, you may want to specify separate read and write types, which can be done via `mut field: read_ty <- write_ty`. For example, in the type `{mut a: any <- float}`, only floats can be written to field `a`, but when the field is accessed, it will be read as type `any`.
 
@@ -106,7 +106,7 @@ alias foo = int -> int;
 let f: foo = fun x -> x;
 ```
 
-In this example, each time you write `foo`, it's as if you had written `int -> int` instead. However, type aliases insert references to a *single* type, not textual replacement. This means that if the alias definition contains an inference variable, e.g. `alias foo = (int, _);`, then that inference variable will be shared across all uses of the alias. 
+In this example, each time you write `foo`, it's as if you had written `int -> int` instead. However, type aliases insert references to a *single* type, not textual replacement. This means that if the alias definition contains an inference variable, e.g. `alias foo = (int, _);`, then that inference variable will be shared across all uses of the alias.
 
 Inference variables are always based on *where they appear in the source code* and behave as if a single type was inserted at that position. This means that for inference variables in the definition of a type alias, the inferred type, whatever it is, will be the same for all uses of that alias.
 
@@ -169,7 +169,7 @@ let p1: pair[int] = pair (12, 99);
 
 The `+` in front of the `A`, `B,` and `T` in the previous examples is a *variance* annotation.
 
-The *variance* of a type parameter controls how subtyping relationships among the parameters affect subtyping of the type as a whole. 
+The *variance* of a type parameter controls how subtyping relationships among the parameters affect subtyping of the type as a whole.
 
 For example, suppose you have an *immutable* list type `list[T]`. Should `list[int]` be a subtype of `list[any]`? It should, because `list[int]` is more specific than `list[any]`. `list[any]` is a list that can hold any kind of value, while `list[int]` can only hold ints, but since `int` is a subtype of `any`, this is still valid.
 
@@ -177,7 +177,7 @@ Therefore, `list[U]` is a subtype of `list[V]` whenever `U` is a subtype of `V`.
 
 The opposite of a covariant parameter is a *contravariant* parameter and is written with `-`. These are much less common, but sometimes come up with function types or mutability.
 
-For example, consider `type func[-A; +B] = A -> B;`. The return type, `B` is covariant as normal. However, for the argument type `A`, this is reversed. A function that accepts a more general type as argument is a *subtype* of a function that accepts a less general type as an argument. In other words, `func[A1; B]` is a subtype of `func[A2; B]` whenever `A2` is a subtype of `A1`, the opposite direction of the covariant case. 
+For example, consider `type func[-A; +B] = A -> B;`. The return type, `B` is covariant as normal. However, for the argument type `A`, this is reversed. A function that accepts a more general type as argument is a *subtype* of a function that accepts a less general type as an argument. In other words, `func[A1; B]` is a subtype of `func[A2; B]` whenever `A2` is a subtype of `A1`, the opposite direction of the covariant case.
 
 Finally, a parameter can be *invariant*. In this case, there are no subtyping relationships - the parameter has to match exactly. This is most common when mutability is involved. For example, if we have a *mutable* list type `list[T]`, then `T` needs to be invariant, and this is written with `^`, e.g. `type foo[^T] = {mut x: T};`.
 
@@ -209,7 +209,7 @@ The other option is to define a newtype using `type rec` where the underlying ty
 type rec list[+T] = [`Some (T, list[T]) | `None];
 ```
 
-In this case, the underlying type is ``[`Some (T, list[T]) | `None]``, which refers back to `list`. At each level, there's a separate layer of newtype wrapping. If you want to proceed through the list, you have to use the unwrapping coercion function again at each iteration. This is called an *isorecursive* type. 
+In this case, the underlying type is ``[`Some (T, list[T]) | `None]``, which refers back to `list`. At each level, there's a separate layer of newtype wrapping. If you want to proceed through the list, you have to use the unwrapping coercion function again at each iteration. This is called an *isorecursive* type.
 
 One advantage of isorecursive newtype defs is that they can use *irregular* recursion, where the recursive references use *different* instantiations of the same type constructor. For example:
 
@@ -264,8 +264,8 @@ type foo = [`Some int | `None];
 let r = foo `Some 23;
 
 // ok, match pattern implicitly coerces r to variant
-print (match r with  
-| `Some x -> x         
+print (match r with
+| `Some x -> x
 | `None -> "none"
 );
 ```
@@ -280,7 +280,7 @@ type foo = {x: str};
 let r = foo {x="H"};
 
 // error: r has type foo, not {x: str}
-let w: {x: str} = r; 
+let w: {x: str} = r;
 ```
 
 ## Limitations of implicit coercions
@@ -311,14 +311,14 @@ print r.x; // ok
 Additionally, implicit coercions can only be performed for types that are in scope at the point where the coercion would occur:
 
 ```ml
-let f = fun r -> 
+let f = fun r ->
     r.x; // error, foo is not in scope here
 
 type foo = {x: int};
 print f foo {x=3};
 ```
 
-Finally, function argument patterns *never* perform coercions. 
+Finally, function argument patterns *never* perform coercions.
 
 ```ml
 type foo = {x: int; y: int};
@@ -408,8 +408,8 @@ let None: opt_int = opt_int `None ();
 As a reminder, the constructor shorthand syntax is merely a convenient wrapper over the underlying type system (aka "syntactic sugar") and does not change the actual types or behavior. In particular, the syntax used for *matching* on variant types is unaffected. You still need to prefix variant tags with `` ` `` in patterns:
 
 ```ml
-let _ = fun x: opt_int :: int -> 
-    match x with 
+let _ = fun x: opt_int :: int ->
+    match x with
     | `Some y -> y * 2
     | `None -> 0
 ;

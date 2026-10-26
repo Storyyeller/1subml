@@ -56,7 +56,7 @@ comment *)
 ```ml
 let x = 5;
 let y = x + 1;
-print y;           // 6 
+print y;           // 6
 ```
 
 Variables can never be reassigned, but they can be *shadowed* by adding a *new* variable with the same name:
@@ -84,9 +84,9 @@ print 1 - 2, true, "Hello" ^ " world!"; // -1 true Hello world!
 let result = (
     let a = 10;
     let b = 20;
-    a + b           // this is the value of the block 
+    a + b           // this is the value of the block
 );
-print result;       // 30 
+print result;       // 30
 
 ```
 
@@ -153,9 +153,9 @@ Records in 1SubML are anonymous and *structurally typed*. A record with more fie
 For example, this code typechecks even though the branches of the `if` expression are records with different sets of fields:
 
 ```ocaml
-let x = if true then 
-        {a=4; b=2} 
-    else 
+let x = if true then
+        {a=4; b=2}
+    else
         {c=9; a=1};
 x.a
 ```
@@ -163,9 +163,9 @@ x.a
 However, everything is still statically typed. Attempting to access a possibly undefined field results in a compile error:
 
 ```ocaml
-let x = if true then 
-        {a=4; b=2} 
-    else 
+let x = if true then
+        {a=4; b=2}
+    else
         {c=9; a=1};
 let _ = x.b; // TypeError: Missing field b.
 ```
@@ -239,7 +239,7 @@ let {c; a=foo} = x;
 print foo, c; // 2 9
 ```
 
-Additionally, record destructuring can be nested. The left hand side of an assignment is actually a *pattern*, not just a variable name. The simplest kind of pattern is a *variable pattern*, which just binds a single variable (e.g. `let a = ...` binds the variable `a`), but patterns can also be *record patterns* as described above. 
+Additionally, record destructuring can be nested. The left hand side of an assignment is actually a *pattern*, not just a variable name. The simplest kind of pattern is a *variable pattern*, which just binds a single variable (e.g. `let a = ...` binds the variable `a`), but patterns can also be *record patterns* as described above.
 
 When using the `{field=pattern}` syntax in a record pattern, the right hand side can be *any pattern*, including variable or record patterns, meaning that patterns can be arbitrarily nested:
 
@@ -329,13 +329,13 @@ However, currying is not recommended because it is more verbose and leads to con
 
 ## Recursive let bindings
 
-Sometimes, one wishes to have functions that call themselves recursively. Unfortunately, this is impossible with the above constructs since plain let-expressions can only refer to variables that are already defined. 
+Sometimes, one wishes to have functions that call themselves recursively. Unfortunately, this is impossible with the above constructs since plain let-expressions can only refer to variables that are already defined.
 
 In order to support recursion, 1SubML offers _recursive let expressions_ which are defined via `let rec` and allow the definition of the variable to refer to itself. For example, you could define a recursive fibonacci function as follows:
 
 ```ocaml
 let rec fib = fun x ->
-    if x <= 1 then 
+    if x <= 1 then
         1
     else
         fib(x - 1) + fib(x - 2)
@@ -422,7 +422,7 @@ calculate_area2 `Square {len=9.17};
 Match expressions aren't limited to matching on a single variant. The match cases can be arbitrary patterns, including record and tuple patterns. In this example, `x` is expected to be a tuple, and we use tuple patterns with nested variant patterns to match on two different tags at once:
 
 ```ml
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | (`A, `A) -> 0
 | (`A, `B) -> 2
 | (`B, `A) -> 3
@@ -434,7 +434,7 @@ print f (`A(), `B()); // 2
 Match cases do not have to be exclusive. In the case where multiple match cases could match, the first matching case is chosen:
 
 ```ml
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | (`A, _) -> 0
 | (_, `B) -> 1
 | (_, _) -> 2
@@ -442,7 +442,7 @@ let f = fun x -> match x with
 print f (`B(), `B()); // 1
 ```
 
-In this example, both the second and third cases match, but the second one is chosen since it comes first. 
+In this example, both the second and third cases match, but the second one is chosen since it comes first.
 
 However, it is a compile error if a match case is the same or strictly more specific than another match case that appears above it, since this means the latter case can never possibly be chosen:
 
@@ -459,12 +459,12 @@ SyntaxError: Match case is unreachable.
 | `A -> 0
 | `B -> 1
 | `A -> 2
-  ^~      
+  ^~
 ;
 Note: All values are covered by previous match case here:
 let f = fun x -> match x with
 | `A -> 0
-  ^~      
+  ^~
 | `B -> 1
 | `A -> 2
 ```
@@ -476,7 +476,7 @@ let f = fun x -> match x with
 Match cases can have an optional *guard expression*, written as `when <expr>` after the pattern part. If the pattern part of the case matches, then the guard expression is evaluated (including any bindings from that pattern). If the guard expression evaluates to `true`, that case is chosen. Otherwise, matching continues with subsequent match cases:
 
 ```ml
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | `A y when y == 2 -> "Hello"
 | `A    -> "World"
 ;
@@ -492,7 +492,7 @@ In this example, the guard expression changes `r.x` to have tag `B`, but the thi
 ```ml
 let r = {mut x=`A 0};
 
-let res = match r with 
+let res = match r with
 | {x=`A} when (r.x <- `B 0; false) -> 1
 | {x=`B}                           -> 2
 | {x=`A}                           -> 3
@@ -506,8 +506,8 @@ print (res, r);  // (3, {x=B 0})
 You can leave out the `-> <expr>`, in which case it will fall through to the next match case that has a right hand side expression. This allows multiple match cases to share the same match arm code:
 
 ```ml
-let f = fun x -> match x with 
-| `A 
+let f = fun x -> match x with
+| `A
 | `B -> "A or B"
 | `C -> "C"
 ;
@@ -520,7 +520,7 @@ print f `C 0; // "C"
 Each match case can have its own guard expression, even when sharing the same arm code:
 
 ```ml
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | `A y when y == 2
 | `B -> "A 2 or B"
 | `A
@@ -563,7 +563,7 @@ let fib = fun n -> (
             r.a <- r.a + r.b;
             r.b <-  old_a;
             `Continue ()
-        ) 
+        )
 );
 print "fib 1000 =", fib 1000;
 ```

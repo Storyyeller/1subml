@@ -43,7 +43,7 @@ For example:
 
 ```ml
 let _ = fun x -> (
-    match x with 
+    match x with
     | (`A, `X) -> 0
     | (`B, `X) -> 1
     | (`B, `Y) -> 2
@@ -55,8 +55,8 @@ In this case, `Y` is handled when the first part is `B`, but not when it is `A`.
 ```
 SyntaxError: Match expression is not exhaustive.
 let _ = fun x -> (
-    match x with 
-    ^~~~~~~       
+    match x with
+    ^~~~~~~
     | (`A, `X) -> 0
     | (`B, `X) -> 1
 Note: For example, (`A, `Y) may not be covered.
@@ -68,7 +68,7 @@ An alternative design would have been to generate type constraints based only on
 *Wildcard* patterns, however, are handled differently. For example, consider
 ```ml
 let _ = fun x -> (
-    match x with 
+    match x with
     | (`A, `X) -> 0
     | (`B, _) -> 1
 );
@@ -76,7 +76,7 @@ let _ = fun x -> (
 
 Maybe the user intended the `_` part to also cover `Y`, but there's no particular reason to think so. Wildcard patterns are often used to just cover a specific set of tags, not every possible tag including tags not mentioned in the source code.
 
-Therefore, if a match pattern doesn't handle wildcards in all "branches", they're just narrowed to the tags that *are* handled. A set of patterns like ``| (`A, `X) | (`B, _) `` as above results in the type constraint ``([`A | `B], [`X])``. 
+Therefore, if a match pattern doesn't handle wildcards in all "branches", they're just narrowed to the tags that *are* handled. A set of patterns like ``| (`A, `X) | (`B, _) `` as above results in the type constraint ``([`A | `B], [`X])``.
 
 Meanwhile, if the wildcards *are* used in all "branches", they appropriately cover everything. So a pattern set like ``| (`A, _) | (`B, _) `` results in the type ``([`A | `B], any)``.
 
@@ -91,7 +91,7 @@ Most match patterns used in practice are decomposable, but it is possible to con
 Fortunately, if you somehow run into this case, the compiler will suggest a match case you could split to help make the match more decomposable. For example:
 
 ```ml
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
 | (_, `T, `T) -> 2
@@ -103,8 +103,8 @@ let f = fun x -> match x with
 
 ```
 SyntaxError: Match expression is not exhaustive.
-let f = fun x -> match x with 
-                 ^~~~~~~       
+let f = fun x -> match x with
+                 ^~~~~~~
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
 Note: For example, (_, `F, `T) may not be covered.
@@ -112,7 +112,7 @@ Note: That case is covered by the match pattern here, but precise exhaustiveness
 | (`T, _, `T) -> 1
 | (_, `T, `T) -> 2
 | (`F, `F, _) -> 3
-  ^~~~~~~~~~~      
+  ^~~~~~~~~~~
 | (`F, _, `F) -> 4
 | (_, `F, `F) -> 5
 Hint: Split the above case into multiple cases by adding explicit tags at position (_, _, `<TAGS HERE>).
@@ -121,11 +121,11 @@ Hint: Split the above case into multiple cases by adding explicit tags at positi
 In some cases, you may have to split multiple cases to make the match decomposable. For example, after splitting the ``| (`F, `F, _) -> 3`` match arm following the instructions above,
 
 ```ml
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
 | (_, `T, `T) -> 2
-| (`F, `F, `T) 
+| (`F, `F, `T)
 | (`F, `F, `F) -> 3
 | (`F, _, `F) -> 4
 | (_, `F, `F) -> 5
@@ -136,8 +136,8 @@ We get a new error pointing to a different match case:
 
 ```
 SyntaxError: Match expression is not exhaustive.
-let f = fun x -> match x with 
-                 ^~~~~~~       
+let f = fun x -> match x with
+                 ^~~~~~~
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
 Note: For example, (`F, `T, `T) may not be covered.
@@ -145,8 +145,8 @@ Note: That case is covered by the match pattern here, but precise exhaustiveness
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
 | (_, `T, `T) -> 2
-  ^~~~~~~~~~~      
-| (`F, `F, `T) 
+  ^~~~~~~~~~~
+| (`F, `F, `T)
 | (`F, `F, `F) -> 3
 Hint: Split the above case into multiple cases by adding explicit tags at position {_0: `<TAGS HERE>}.
 ```
@@ -156,7 +156,7 @@ In fact, in pathological cases, you may have to split an *exponentially large* n
 A much simpler and more realistic approach is to just add a wildcard `_` pattern:
 
 ```ml
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
 | (_, `T, `T) -> 2
@@ -174,7 +174,7 @@ Adding a wildcard like this automatically makes any `match` decomposable without
 It is also a syntax error if one match case makes a subsequent match case unreachable:
 
 ```ml
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | `A -> 0
 | `A -> 1
 ;
@@ -182,15 +182,15 @@ let f = fun x -> match x with
 
 ```
 SyntaxError: Match case is unreachable.
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | `A -> 0
 | `A -> 1
-  ^~      
+  ^~
 ;
 Note: All values are covered by previous match case here:
-let f = fun x -> match x with 
+let f = fun x -> match x with
 | `A -> 0
-  ^~      
+  ^~
 | `A -> 1
 ;
 ```
@@ -223,7 +223,7 @@ Simple types like `int` don't take any parameters, and so have kind `[]`. Howeve
 
 The next level up are ordinary generic type constructors like `bar` and `baz` in the above example. `bar` takes a single parameter with variance `+` and kind `[]`, so its kind is `[+[]]`, or just `[+]` for short (since `[]` can be omitted).
 
-Finally, in the above example `foo` takes a single parameter with variance `+` and kind `[+]`, so `foo`'s kind is `[+[+]]`. 
+Finally, in the above example `foo` takes a single parameter with variance `+` and kind `[+]`, so `foo`'s kind is `[+[+]]`.
 
 
 In addition to newtypes, [generic function definitions](guide_ch3.md#generic-function-definitions), generic function types, and [existential record types](guide_ch3.md#existential-types) can all have higher kinded parameters as well. For example:
@@ -313,7 +313,7 @@ let f: [T]. foo[T; (int, int)] -> [U]. (any, T, U) -> (T, foo[any; U]) = ...;
 In the first step, the `[U]. (any, T, U) -> (T, foo[any; U])` part gets replaced by a spine constructor:
 
 ```ml
-type spine1[-p1; -p2; +p3; +p4[+;+]; +p5] = 
+type spine1[-p1; -p2; +p3; +p4[+;+]; +p5] =
     [U]. (p1, p2, U) -> (p3, p4[p5; U]);
 
 type foo[+A; +B] = (B, A);
@@ -323,7 +323,7 @@ let f: [T]. foo[T; (int, int)] -> spine1[any; T; T; foo; any] = ...;
 The new type `[T]. foo[T; (int, int)] -> spine1[any; T; T; foo; any]` then gets replaced by a second spine constructor:
 
 ```ml
-type spine1[-p1; -p2; +p3; +p4[+;+]; +p5] = 
+type spine1[-p1; -p2; +p3; +p4[+;+]; +p5] =
     [U]. (p1, p2, U) -> (p3, p4[p5; U]);
 
 type spine2[-p1[+;+]; +p2; +p3[-;-;+;+[+;+];+]; -p4; +p5[+;+]; +p6] =
@@ -369,7 +369,7 @@ For polymorphic records, this is swapped. Covariant-only parameters are replaced
 
 ## Invariant pairs
 
-1SubML's type system is *polarized*, meaning that type parameters are always covariant or contravariant. In the underlying type system, there is no such thing as invariant type parameters. 
+1SubML's type system is *polarized*, meaning that type parameters are always covariant or contravariant. In the underlying type system, there is no such thing as invariant type parameters.
 
 For convenience, 1SubML allows you to specify invariant parameters on [newtype definitions](guide_ch2.md#newtype-definitions). These are converted to a *pair* of parameters under the hood, one covariant and one contravariant.
 
@@ -385,13 +385,13 @@ let r: foo[any <- int] = foo {mut x=""};
 
 ## Type witnesses
 
-In 1SubML, `a -> b` is the type of arbitrary functions from `a` to `b`. However, there is also `a => b`, which is the subtype of functions from `a` to `b` that are guaranteed to be *pure identity functions*. 
+In 1SubML, `a -> b` is the type of arbitrary functions from `a` to `b`. However, there is also `a => b`, which is the subtype of functions from `a` to `b` that are guaranteed to be *pure identity functions*.
 
 Since `a => b` is always an identity function, the existence of a value of type `a => b` is proof that the underlying type of `a` is a subtype of the underlying type of `b`. Essentially, it is a *witness* of type equality.
 
 There are only two ways to create values with `=>` types. The first are the wrap/unwrap functions implicitly generated for [newtype definitions](guide_ch2.md#newtype-definitions). For example, when you write `type foo = int;`, in addition to the type constructor, this implicitly generates a wrapper function named `foo` with type `int => foo` and an unwrapper function named `foo$` with type `foo => int`. Likewise, `type bar[+T] = (T, T);` results in a value `bar` of type `[T]. (T, T) => bar[T]` and a value `bar$` of type `[T]. bar[T] => (T, T)`.
 
-The second method is via the special expression `id!`. This creates a value of type `t => t` for any (inferred) type `t`. 
+The second method is via the special expression `id!`. This creates a value of type `t => t` for any (inferred) type `t`.
 
 ```ml
 let a: int => int = id!;
@@ -405,7 +405,7 @@ You can also specify the type explicitly via `[_]`. For example `id![int]` has t
 
 In the particular case of polymorphic function types, 1SubML supports special syntax for a type that is effectively a *pair* of type variables. Specifically, if `A` and `B` are parameters of the polymorphic type, then the syntax `A/B` is a special type that is `A` when used covariantly and `B` when used contravariantly.
 
-Under normal circumstances, you could just write `A` or `B`, so this only makes sense when the syntax appears in an invariant position. For example, `[A; B]. {mut x: A/B} -> A -> B`. 
+Under normal circumstances, you could just write `A` or `B`, so this only makes sense when the syntax appears in an invariant position. For example, `[A; B]. {mut x: A/B} -> A -> B`.
 
 This is roughly equivalent to `[A; B]. {mut x: A <- B} -> A -> B`, except that it allows you to write `A/B` in a single position, which matters in more complex cases. For example, in `[A; B]. {mut x: (A/B, int)} -> A -> B`, there's a single `int`, whereas the alternative `[A; B]. {mut x: (A, int) <- (B, int)} -> A -> B` requires duplicating the `int`, resulting in an extra spine constructor parameter.
 
@@ -434,7 +434,7 @@ For [newtype definitions](guide_ch2.md#newtype-definitions), [implicit coercions
 Here's an example of `implicit` for function definitions:
 
 ```ml
-let f = fun[C] implicit{C: Q _} (c: C, Q: (C => {x: int})) -> 
+let f = fun[C] implicit{C: Q _} (c: C, Q: (C => {x: int})) ->
     c.x // implicit coercion allowed here
 ;
 

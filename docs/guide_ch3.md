@@ -21,15 +21,15 @@ let _ = 2.2 *. id -1.9;
 TypeError: Value is required to have type float by the *. operator expression here:
 let _ = 1 + id 1;
 let _ = 2.2 *. id -1.9;
-               ^~~~~~~  
+               ^~~~~~~
 However, that value may have type int here:
 let id = fun x -> x;
 let _ = 1 + id 1;
-               ^  
+               ^
 let _ = 2.2 *. id -1.9;
 Hint: To narrow down the cause of the type mismatch, consider adding an explicit type annotation here:
 let id = fun x :: _ -> x;
-              +++++       
+              +++++
 let _ = 1 + id 1;
 ```
 
@@ -74,10 +74,10 @@ Generic function types can be written as `[type parameters]. function type`. For
 
 
 ```ocaml
-let id: [T]. T->T = 
+let id: [T]. T->T =
   fun[T] x: T :: T -> x;
 
-let swap: [A; B]. (A, B) -> (B, A) = 
+let swap: [A; B]. (A, B) -> (B, A) =
   fun[A; B] (x: A, y: B) :: (B, A) -> (y, x);
 ```
 
@@ -87,7 +87,7 @@ Generic function types are just ordinary types like any other type, and hence ca
 let f = fun[T] (v: T, f: [U]. (T, U) -> U):: (int, float) -> (f (v, 1), f (v, 9.3));
 ```
 
-Generic types can be freely nested. For example, if you wanted a curried "pair" function which was as generic as possible, you could write the type as `[A]. A -> [B]. B -> (A, B)`. In this case, the outer function has one parameter `A` and returns a function, which is itself generic (with parameter `B`). 
+Generic types can be freely nested. For example, if you wanted a curried "pair" function which was as generic as possible, you could write the type as `[A]. A -> [B]. B -> (A, B)`. In this case, the outer function has one parameter `A` and returns a function, which is itself generic (with parameter `B`).
 
 This means that the `B` type is not chosen until the second function call, and can differ, even with the same A value. An alternative type for a curried "pair" function would be `[A; B]. A -> B -> (A, B)`, in which case both types are fixed at the point of the first function call.
 
@@ -206,14 +206,14 @@ print M.plus_one M.zero; // 1
 ```
 
 
-The advantage of existential types is that they let you work with many values with different types, as long as the individual type of each value matches a specific pattern. 
+The advantage of existential types is that they let you work with many values with different types, as long as the individual type of each value matches a specific pattern.
 
-For example, suppose we want to change the above code so that it could be working with ints or floats. 
+For example, suppose we want to change the above code so that it could be working with ints or floats.
 
 ```ocaml
-let r = if false then 
+let r = if false then
   {zero=0; plus_one=fun x->x+1}
-else 
+else
   {zero=0.0; plus_one=fun x->x+.1.0}
 ;
 
@@ -224,21 +224,21 @@ With ordinary records, this results in a type error:
 ```
 TypeError: Value is required to have type float by the +. operator expression here:
   {zero=0; plus_one=fun x->x+1}
-else 
+else
   {zero=0.0; plus_one=fun x->x+.1.0}
-                             ^       
+                             ^
 ;
 However, that value may have type int here:
-let r = if false then 
+let r = if false then
   {zero=0; plus_one=fun x->x+1}
-        ^                       
-else 
+        ^
+else
   {zero=0.0; plus_one=fun x->x+.1.0}
 Hint: To narrow down the cause of the type mismatch, consider adding an explicit type annotation here:
-let r: _ = if false then 
-     +++                  
+let r: _ = if false then
+     +++
   {zero=0; plus_one=fun x->x+1}
-else 
+else
 ```
 
 This code fails to typecheck because the incompatible types (`int` and `float`) are mixed together. The compiler sees that `r.zero` could be an `int` or `float`, while `r.plus_one` could be a function that takes an `int` or a function that takes a `float`. Thus it thinks that the `int` could be passed to a function requiring a `float` or vice versa, resulting in a type error.
@@ -250,9 +250,9 @@ The way to solve this is by converting the records to an existential type (`{typ
 ```ml
 alias foo = {type t; zero: t; plus_one: t->t};
 
-let r: foo = if false then 
+let r: foo = if false then
   ({zero=0; plus_one=fun x->x+1} :> foo)
-else 
+else
   ({zero=0.0; plus_one=fun x->x+.1.0} :> foo)
 ;
 
@@ -262,7 +262,7 @@ print M.plus_one M.plus_one M.zero;
 
 ## Pinning existential types
 
-In 1SubML, `mod <name> = <expr>;` is very similiar to the ordinary let binding `let <name> = <expr>;`, but with two additional behaviors. First off, it optionally performs an [implicit record coercion](guide_ch2.md#implicit-coercions). 
+In 1SubML, `mod <name> = <expr>;` is very similiar to the ordinary let binding `let <name> = <expr>;`, but with two additional behaviors. First off, it optionally performs an [implicit record coercion](guide_ch2.md#implicit-coercions).
 
 Second, if the resulting type is an existential record type, it *pins* the type parameters. For each type parameter, it generates a fresh abstract type in the current scope and replaces the type parameter with the new type, resulting in an ordinary (non-existential) record type.
 
@@ -320,25 +320,25 @@ let _ = fun r: {type t; zero: t; plus_one: t->t} -> (
 
 In this example, `M.t` and `M2.t` are both *aliases* that point to the same underlying type, a hidden abstract type. The underlying type is *named* `M.t` by the compiler, but there is no way to directly refer to it. You can only refer to it by using one of the record alias members.
 
-Since `M.t` and `M2.t` are aliases of the same underlying type, they are interchangeable in type annotations. This is why code like `let x: M2.t = M.zero;` in the above example typechecks. 
+Since `M.t` and `M2.t` are aliases of the same underlying type, they are interchangeable in type annotations. This is why code like `let x: M2.t = M.zero;` in the above example typechecks.
 
 By contrast, pinning a value of an existential type generates *new* types. This is true even if you pin the same value multiple times:
 
 ```ml
 let _ = fun r: {type t; zero: t; plus_one: t->t} -> (
     mod M = r;
-    
+
     mod M2 = r; // re-pinning `r`. New types are generated, unrelated to M's types
 
     let x: M2.t = M.zero; // type error: Expected M2.t, got M.t
 );
 ```
 
-Here, `mod M` and `mod M2` both generate a new hidden abstract type, and so `M.t` and `M2.t` point to different, incompatible types, resulting in a type error. The fact that both `M.t` and `M2.t` were generated by pinning the same value `r` doesn't matter. 
+Here, `mod M` and `mod M2` both generate a new hidden abstract type, and so `M.t` and `M2.t` point to different, incompatible types, resulting in a type error. The fact that both `M.t` and `M2.t` were generated by pinning the same value `r` doesn't matter.
 
 ## Mod type annotations
 
-Thanks to 1SubML's powerful type inference algorithm, explicit type annotations are almost never required. However, pinning an existential type can generate new types, which means that it has to be done *before* type inference runs. Therefore, a `mod` binding has to know the type of the value being bound, and the type has to be known before type inference runs, so that the compiler knows which new types if any to generate. 
+Thanks to 1SubML's powerful type inference algorithm, explicit type annotations are almost never required. However, pinning an existential type can generate new types, which means that it has to be done *before* type inference runs. Therefore, a `mod` binding has to know the type of the value being bound, and the type has to be known before type inference runs, so that the compiler knows which new types if any to generate.
 
 Normally, this means that an explicit type annotation is required, e.g. `mod <name>: <type> = <expr>;`. However, if the type of the input value is known *without* type inference, the type annotation can be omitted.
 
@@ -350,7 +350,7 @@ Roughly speaking, type annotations can be omitted in the following cases:
 * Variables with known types: `let r: <type> = ...; mod M = r;`
 
 
-Additionally, only the *top level* of the type has to be known, since this is what determines the existential type parameters (if any) and hence which types need to be generated. For example, `mod M: {a: _; b: _} = ...` is an acceptable type annotation. It's ok to infer the types of `a` and `b`, because the compiler knows from the top level (the `{}`), that there are no existential type parameters and hence no new types to generate. 
+Additionally, only the *top level* of the type has to be known, since this is what determines the existential type parameters (if any) and hence which types need to be generated. For example, `mod M: {a: _; b: _} = ...` is an acceptable type annotation. It's ok to infer the types of `a` and `b`, because the compiler knows from the top level (the `{}`), that there are no existential type parameters and hence no new types to generate.
 
 
 ## Mod vs let bindings
@@ -469,7 +469,7 @@ export {
 
 Imports must form an acyclic graph. There is currently no way to have multi-file cyclic dependencies in 1SubML.
 
-If the imported file has side effects, those side effects occur before the file that imported them runs. If a file imports multiple dependencies, they are executed in sorted order, but at most once per imported file. 
+If the imported file has side effects, those side effects occur before the file that imported them runs. If a file imports multiple dependencies, they are executed in sorted order, but at most once per imported file.
 
 ```ml
 // A.ml
@@ -510,7 +510,7 @@ Imports are resolved statically. An import anywhere in a file will cause the ref
 print "A";
 
 // main.ml
-if false then 
+if false then
     import A;
 end;
 
