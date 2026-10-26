@@ -527,6 +527,8 @@ You can see the other standard library modules for other examples of embedded Ja
 
 The embedded code is included in the compiled output as-is with absolutely no checks, so it is the programmer's responsibility to ensure that the code is well-formed and adheres to the requirements that 1SubML expects.
 
+In addition to type safety, the compiler assumes that js! expressions behave syntactically like `=>` function definitions, so it is recommended that you always define them this way.
+
 The type of a `js!` expression is `never`, meaning there is no type checking by default. The programmer is responsible for adding an appropriate type annotation to prevent users from accidentally misusing the resulting value.
 
 ---

@@ -29,6 +29,11 @@ impl Op {
     fn is_short_circuit(&self) -> bool {
         matches!(self, Op::BoolAnd | Op::BoolOr)
     }
+
+    // Division by zero may throw an error
+    fn may_throw(&self) -> bool {
+        matches!(self, Op::Div | Op::Rem)
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -685,7 +690,7 @@ impl DeadCodeRemover {
                 self.process_unused_expr(*e, out)?;
             }
             Void => {}
-            BinOp(mut lhs, rhs, op) => {
+            BinOp(mut lhs, mut rhs, op) => {
                 if op.is_short_circuit() {
                     // rhs is conditionally evaluated; its result is unused
                     let mut rhs_effects = Vec::new();
@@ -700,6 +705,12 @@ impl DeadCodeRemover {
                         self.process_used_expr(&mut lhs)?;
                         out.push(BinOp(lhs, Box::new(comma_list_sub(rhs_effects)), op));
                     }
+                } else if op.may_throw() {
+                    // If op is / or %, it could result in division by 0 so we can't optimize it away
+                    // This will also incorrectly cover float operations, but oh well.
+                    self.process_used_expr(&mut rhs)?;
+                    self.process_used_expr(&mut lhs)?;
+                    out.push(BinOp(lhs, rhs, op));
                 } else {
                     self.process_unused_expr(*rhs, out)?;
                     self.process_unused_expr(*lhs, out)?;
