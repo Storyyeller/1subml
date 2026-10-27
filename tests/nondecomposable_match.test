@@ -19,4 +19,4 @@ Note: That case is covered by the match pattern here, but precise exhaustiveness
 | (_, `F, `F) -> 5
   ^~~~~~~~~~~      
 ;
-Hint: Split the above case into multiple cases by adding explicit tags at position {_0: `<TAGS HERE>}.
+Hint: Split the above case into multiple cases by adding explicit tags at position {_0=`<TAGS HERE>}.

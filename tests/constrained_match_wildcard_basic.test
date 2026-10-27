@@ -9,7 +9,7 @@ TypeError: Unhandled variant B.
 ;
 print f (`A{}, `B{});
                ^~     
-Note: Variant may not be handled here. For example, the match pattern {_0: `B} may not be covered.
+Note: Variant may not be handled here. For example, the match pattern {_0=`B} may not be covered.
 let f = fun x -> match x with 
 | (`A, _) -> 0
 | (`B, `A) -> 1

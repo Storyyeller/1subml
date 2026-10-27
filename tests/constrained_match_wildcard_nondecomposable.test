@@ -21,4 +21,4 @@ Note: That case is covered by the match pattern here, but precise exhaustiveness
   ^~~~~~~~~~~~~~~~~      
 | (`A, (`F, `F, _)) -> 3
 | (`B, _) -> 4
-Hint: Split the above case into multiple cases by adding explicit tags at position (_, {_0: `<TAGS HERE>}).
+Hint: Split the above case into multiple cases by adding explicit tags at position (_, {_0=`<TAGS HERE>}).

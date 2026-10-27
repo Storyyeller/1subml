@@ -68,11 +68,11 @@ impl MergedPathNode {
                     if first {
                         first = false;
                     } else {
-                        out.push_str(", ");
+                        out.push_str("; ");
                     }
 
                     out.push_str(strings.resolve(f));
-                    out.push_str(": ");
+                    out.push_str("=");
                     sub.print_sub(strings, out);
                 }
                 out.push('}');
