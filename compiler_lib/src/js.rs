@@ -98,34 +98,28 @@ fn comma_list_sub(flattened: Vec<Expr2>) -> Expr2 {
     }
 }
 
-pub fn logical_and(exprs: Vec<Expr>) -> Expr {
-    Expr(logicial_and_sub(exprs.into_iter().map(|e| e.0).collect()))
-}
-fn logicial_and_sub(mut exprs: Vec<Expr2>) -> Expr2 {
+fn logical_op(mut exprs: Vec<Expr2>, op: Op) -> Expr2 {
     match exprs.len() {
-        0 => Expr2::Literal("true".to_string()),
+        0 => match op {
+            Op::BoolAnd => Expr2::Literal("true".to_string()),
+            Op::BoolOr => Expr2::Literal("false".to_string()),
+            _ => unreachable!(),
+        },
         1 => exprs.pop().unwrap(),
         _ => {
             let last = exprs.pop().unwrap();
-            let rest = logicial_and_sub(exprs);
-            Expr2::BinOp(Box::new(rest), Box::new(last), Op::BoolAnd)
+            let rest = logical_op(exprs, op);
+            Expr2::BinOp(Box::new(rest), Box::new(last), op)
         }
     }
 }
 
-pub fn logical_or(exprs: Vec<Expr>) -> Expr {
-    Expr(logicial_or_sub(exprs.into_iter().map(|e| e.0).collect()))
+pub fn logical_and(exprs: Vec<Expr>) -> Expr {
+    Expr(logical_op(exprs.into_iter().map(|e| e.0).collect(), Op::BoolAnd))
 }
-fn logicial_or_sub(mut exprs: Vec<Expr2>) -> Expr2 {
-    match exprs.len() {
-        0 => Expr2::Literal("false".to_string()),
-        1 => exprs.pop().unwrap(),
-        _ => {
-            let last = exprs.pop().unwrap();
-            let rest = logicial_or_sub(exprs);
-            Expr2::BinOp(Box::new(rest), Box::new(last), Op::BoolOr)
-        }
-    }
+
+pub fn logical_or(exprs: Vec<Expr>) -> Expr {
+    Expr(logical_op(exprs.into_iter().map(|e| e.0).collect(), Op::BoolOr))
 }
 
 pub fn println(exprs: Vec<Expr>) -> Expr {
