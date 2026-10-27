@@ -1,0 +1,21 @@
+#### REPL
+import M{x};
+print x + 1;
+####
+loading M
+42
+#### INPUT
+import M;
+print M.x;
+####
+41
+#### INPUT
+import Missing;
+####
+ImportError: Module not found: Missing
+import Missing;
+       ^~~~~~~
+#### M.ml
+print "loading M";
+let x = 41;
+export {x: int}

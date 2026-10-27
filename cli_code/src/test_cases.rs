@@ -2,29 +2,43 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::iter::zip;
 use std::path::Path;
 
 use crate::js_executor::JsExecutor;
 use compiler_lib::{CompilationResult, FileProvider, State};
 use similar::TextDiff;
 
+/// Test file formats:
+///
+/// Normal tests contain the main code, then optionally `#### Name.ml` sections defining
+/// importable modules, then `####` followed by the expected output.
+///
+/// REPL tests start with `#### REPL`, followed by a series of inputs, each followed by
+/// `####` and the expected output for that input. Inputs after the first are preceded by
+/// `#### INPUT`. Importable modules can be defined with `#### Name.ml` sections at the end.
 pub enum TestCase {
-    Single {
+    File {
         code: String,
-        expected: String,
-    },
-    MultiFile {
-        main_code: String,
         files: Vec<(String, String)>,
         expected: String,
     },
     Repl {
-        sections: Vec<(String, String)>,
+        /// (code, expected output) for each input
+        inputs: Vec<(String, String)>,
+        files: Vec<(String, String)>,
     },
 }
 
 struct MapFileProvider {
     files: HashMap<String, String>,
+}
+impl MapFileProvider {
+    fn new(files: &[(String, String)]) -> Self {
+        Self {
+            files: files.iter().cloned().collect(),
+        }
+    }
 }
 impl FileProvider for MapFileProvider {
     fn get_file(&mut self, module_path: &str) -> Result<String, String> {
@@ -35,265 +49,114 @@ impl FileProvider for MapFileProvider {
     }
 }
 
+/// Splits lines on `####` separators. Returns the text before the first separator,
+/// followed by the (trimmed header, body) of each subsequent section.
+fn split_sections<'a>(lines: &[&'a str]) -> (String, Vec<(&'a str, String)>) {
+    let mut first = Vec::new();
+    let mut sections: Vec<(&str, Vec<&str>)> = Vec::new();
+    for &line in lines {
+        if let Some(header) = line.strip_prefix("####") {
+            sections.push((header.trim(), Vec::new()));
+        } else if let Some((_, body)) = sections.last_mut() {
+            body.push(line);
+        } else {
+            first.push(line);
+        }
+    }
+    let sections = sections.into_iter().map(|(h, body)| (h, body.join("\n"))).collect();
+    (first.join("\n"), sections)
+}
+
 pub fn parse_test_file(content: &str) -> TestCase {
     let lines: Vec<&str> = content.lines().collect();
+    let is_repl = lines.first() == Some(&"#### REPL");
+    let (first, sections) = split_sections(if is_repl { &lines[1..] } else { &lines });
 
-    // Check for REPL test
-    if lines.first() == Some(&"#### REPL") {
-        return parse_repl_test(&lines[1..]);
-    }
-
-    // Split on #### lines
-    let mut segments: Vec<(Option<&str>, String)> = Vec::new();
-    let mut current_lines: Vec<&str> = Vec::new();
-    let mut current_header: Option<&str> = None;
-    let mut first = true;
-
-    for line in &lines {
-        if let Some(rest) = line.strip_prefix("####") {
-            if !first || !current_lines.is_empty() {
-                segments.push((current_header, current_lines.join("\n")));
-            }
-            let rest = rest.trim();
-            current_header = if rest.is_empty() { None } else { Some(rest) };
-            current_lines = Vec::new();
-            first = false;
-        } else {
-            current_lines.push(line);
-        }
-    }
-    if !first {
-        segments.push((current_header, current_lines.join("\n")));
-    }
-
-    // Determine test type from segments
-    if segments.is_empty() {
-        // No separator found — treat entire content as code with empty expected
-        return TestCase::Single {
-            code: content.to_string(),
-            expected: String::new(),
-        };
-    }
-
-    // Check if any segment has a .ml header → MultiFile
-    let has_ml_files = segments.iter().any(|(h, _)| h.map_or(false, |h| h.ends_with(".ml")));
-
-    if has_ml_files {
-        // First segment (before any ####) is main code
-        let main_code = lines
-            .iter()
-            .take_while(|l| !l.starts_with("####"))
-            .copied()
-            .collect::<Vec<_>>()
-            .join("\n");
-
-        let mut files = Vec::new();
-        let mut expected = String::new();
-
-        for (header, body) in &segments {
-            match header {
-                Some(h) if h.ends_with(".ml") => {
-                    let module = h.strip_suffix(".ml").unwrap().to_string();
-                    files.push((module, body.clone()));
+    let mut files = Vec::new();
+    if is_repl {
+        let mut inputs = Vec::new();
+        // Code for the current input, if its expected output hasn't been seen yet.
+        let mut code = Some(first);
+        for (header, body) in sections {
+            if let Some(module) = header.strip_suffix(".ml") {
+                files.push((module.to_string(), body));
+            } else if header == "INPUT" {
+                if let Some(prev) = code.replace(body) {
+                    inputs.push((prev, String::new()));
                 }
-                _ => {
-                    expected = body.clone();
-                }
+            } else {
+                inputs.push((code.take().unwrap_or_default(), body));
             }
         }
-
-        TestCase::MultiFile {
-            main_code,
-            files,
-            expected,
+        if let Some(code) = code.filter(|c| !c.is_empty()) {
+            inputs.push((code, String::new()));
         }
+        TestCase::Repl { inputs, files }
     } else {
-        // Single test: code before first ####, expected after
-        let code = lines
-            .iter()
-            .take_while(|l| !l.starts_with("####"))
-            .copied()
-            .collect::<Vec<_>>()
-            .join("\n");
-        let expected = segments.last().map(|(_, b)| b.clone()).unwrap_or_default();
-
-        TestCase::Single { code, expected }
-    }
-}
-
-fn parse_repl_test(lines: &[&str]) -> TestCase {
-    // After "#### REPL", we have alternating: code, ####, expected, #### INPUT, code, ####, expected, ...
-    let mut sections: Vec<(String, String)> = Vec::new();
-    let mut current_lines: Vec<&str> = Vec::new();
-    let mut parts: Vec<String> = Vec::new();
-
-    // Collect parts split by #### lines
-    // First part is the initial code
-    for line in lines {
-        if *line == "####" || line.starts_with("#### ") {
-            parts.push(current_lines.join("\n"));
-            current_lines = Vec::new();
-            // If it's "#### INPUT", the next part is a new input
-            // If it's "####", the next part is expected output
-            // We track this by noting: parts alternate code, expected, code, expected...
-            // But we need to handle the #### INPUT markers
-        } else {
-            current_lines.push(line);
-        }
-    }
-    parts.push(current_lines.join("\n"));
-
-    // Parts should be: code, expected, code, expected, ...
-    // (#### starts expected, #### INPUT starts code)
-    // Let's re-parse more carefully
-    sections.clear();
-    let mut code_lines: Vec<&str> = Vec::new();
-    let mut expecting_output = false;
-    let mut expected_lines: Vec<&str> = Vec::new();
-
-    for line in lines {
-        if *line == "####" {
-            if expecting_output {
-                // End of expected output + start of next expected? Shouldn't happen.
-                // This means we finished an expected section without INPUT
-                sections.push((code_lines.join("\n"), expected_lines.join("\n")));
-                code_lines = Vec::new();
-                expected_lines = Vec::new();
-                // Stay in expecting_output = false? No, #### alone means start expected
-                expecting_output = true;
+        let mut expected = String::new();
+        for (header, body) in sections {
+            if let Some(module) = header.strip_suffix(".ml") {
+                files.push((module.to_string(), body));
             } else {
-                // Start of expected output
-                expecting_output = true;
+                expected = body;
             }
-        } else if *line == "#### INPUT" {
-            if expecting_output {
-                // Save previous section
-                sections.push((code_lines.join("\n"), expected_lines.join("\n")));
-                code_lines = Vec::new();
-                expected_lines = Vec::new();
-                expecting_output = false;
-            }
-        } else if expecting_output {
-            expected_lines.push(line);
-        } else {
-            code_lines.push(line);
         }
-    }
-    // Save last section
-    if !code_lines.is_empty() || !expected_lines.is_empty() {
-        sections.push((code_lines.join("\n"), expected_lines.join("\n")));
-    }
-
-    TestCase::Repl { sections }
-}
-
-enum TestResult {
-    Pass,
-    Fail {
-        section: Option<usize>, // None for single/multi, Some(i) for REPL
-        expected: String,
-        actual: String,
-    },
-    MultiFail(Vec<(usize, String, String)>), // REPL with multiple failures
-}
-
-fn run_test(test: &TestCase, js_executor: &JsExecutor) -> TestResult {
-    match test {
-        TestCase::Single { code, expected } => {
-            let mut state = State::new();
-            let mut files = MapFileProvider { files: HashMap::new() };
-            let actual = run_compilation(&mut state, code, &mut files, js_executor);
-            compare(&actual, expected, None)
-        }
-        TestCase::MultiFile {
-            main_code,
+        TestCase::File {
+            code: first,
             files,
             expected,
-        } => {
-            let mut state = State::new();
-            let file_map: HashMap<String, String> = files.iter().cloned().collect();
-            let mut provider = MapFileProvider { files: file_map };
-            let actual = run_compilation(&mut state, main_code, &mut provider, js_executor);
-            compare(&actual, expected, None)
-        }
-        TestCase::Repl { sections } => {
-            let mut state = State::new();
-            let mut files = MapFileProvider { files: HashMap::new() };
-            let mut accumulated_js: Vec<String> = Vec::new();
-            let mut prev_output = String::new();
-            let mut failures: Vec<(usize, String, String)> = Vec::new();
-
-            for (i, (code, expected)) in sections.iter().enumerate() {
-                let result = state.process(code, &mut files);
-                let actual = match result {
-                    CompilationResult::Error(msg) => msg,
-                    CompilationResult::Success(js) => {
-                        accumulated_js.push(js);
-                        let full_js = accumulated_js.join("\n");
-                        match js_executor.execute_js(&full_js) {
-                            Ok(output) => {
-                                let output = output.trim_end().to_string();
-                                let new_output = if prev_output.is_empty() {
-                                    output.clone()
-                                } else if output.starts_with(&prev_output) {
-                                    output[prev_output.len()..].trim_start_matches('\n').to_string()
-                                } else {
-                                    output.clone()
-                                };
-                                prev_output = output;
-                                new_output
-                            }
-                            Err(e) => format!("JS execution error: {}", e),
-                        }
-                    }
-                };
-
-                let actual = actual.trim_end().to_string();
-                let expected = expected.trim_end().to_string();
-                if actual != expected {
-                    failures.push((i + 1, expected, actual));
-                }
-            }
-
-            if failures.is_empty() {
-                TestResult::Pass
-            } else if failures.len() == 1 {
-                let (section, expected, actual) = failures.into_iter().next().unwrap();
-                TestResult::Fail {
-                    section: Some(section),
-                    expected,
-                    actual,
-                }
-            } else {
-                TestResult::MultiFail(failures)
-            }
         }
     }
 }
 
-fn run_compilation(state: &mut State, code: &str, files: &mut MapFileProvider, js_executor: &JsExecutor) -> String {
-    let result = state.process(code, files);
-    match result {
-        CompilationResult::Error(msg) => msg.trim_end().to_string(),
+fn run_file(code: &str, files: &[(String, String)], js_executor: &JsExecutor) -> String {
+    let mut state = State::new();
+    let mut provider = MapFileProvider::new(files);
+    let output = match state.process(code, &mut provider) {
+        CompilationResult::Error(msg) => msg,
         CompilationResult::Success(js) => match js_executor.execute_js(&js) {
-            Ok(output) => output.trim_end().to_string(),
+            Ok(output) => output,
             Err(e) => format!("JS execution error: {}", e),
         },
-    }
+    };
+    output.trim_end().to_string()
 }
 
-fn compare(actual: &str, expected: &str, section: Option<usize>) -> TestResult {
-    let actual = actual.trim_end();
-    let expected = expected.trim_end();
-    if actual == expected {
-        TestResult::Pass
-    } else {
-        TestResult::Fail {
-            section,
-            expected: expected.to_string(),
-            actual: actual.to_string(),
-        }
+/// Returns the actual output for each input.
+fn run_repl(inputs: &[(String, String)], files: &[(String, String)], js_executor: &JsExecutor) -> Vec<String> {
+    let mut state = State::new();
+    let mut provider = MapFileProvider::new(files);
+    let mut accumulated_js: Vec<String> = Vec::new();
+    let mut prev_output = String::new();
+
+    let mut results = Vec::with_capacity(inputs.len());
+    for (code, _) in inputs {
+        let actual = match state.process(code, &mut provider) {
+            CompilationResult::Error(msg) => msg,
+            CompilationResult::Success(js) => {
+                // Rerun all code so far, and only report output not seen in previous runs.
+                accumulated_js.push(js);
+                let full_js = accumulated_js.join("\n");
+                match js_executor.execute_js(&full_js) {
+                    Ok(output) => {
+                        let output = output.trim_end().to_string();
+                        let new_output = if prev_output.is_empty() {
+                            output.clone()
+                        } else if let Some(rest) = output.strip_prefix(&prev_output) {
+                            rest.trim_start_matches('\n').to_string()
+                        } else {
+                            output.clone()
+                        };
+                        prev_output = output;
+                        new_output
+                    }
+                    Err(e) => format!("JS execution error: {}", e),
+                }
+            }
+        };
+        results.push(actual.trim_end().to_string());
     }
+    results
 }
 
 fn format_diff(out: &mut String, expected: &str, actual: &str) {
@@ -309,103 +172,62 @@ fn format_diff(out: &mut String, expected: &str, actual: &str) {
 /// Runs a test and returns a description of the mismatch, including diffs, on failure.
 pub fn check_test(test: &TestCase, js_executor: &JsExecutor) -> Result<(), String> {
     let mut out = String::new();
-    match run_test(test, js_executor) {
-        TestResult::Pass => return Ok(()),
-        TestResult::Fail {
-            section,
-            expected,
-            actual,
-        } => {
-            if let Some(s) = section {
-                out.push_str(&format!("Mismatch in section {}:\n", s));
-            } else {
+    match test {
+        TestCase::File { code, files, expected } => {
+            let actual = run_file(code, files, js_executor);
+            let expected = expected.trim_end();
+            if actual != expected {
                 out.push_str("Mismatch:\n");
+                format_diff(&mut out, expected, &actual);
             }
-            format_diff(&mut out, &expected, &actual);
         }
-        TestResult::MultiFail(failures) => {
-            for (section, expected, actual) in &failures {
-                out.push_str(&format!("Mismatch in section {}:\n", section));
-                format_diff(&mut out, expected, actual);
+        TestCase::Repl { inputs, files } => {
+            let actuals = run_repl(inputs, files, js_executor);
+            for (i, ((_, expected), actual)) in zip(inputs, actuals).enumerate() {
+                let expected = expected.trim_end();
+                if actual != expected {
+                    out.push_str(&format!("Mismatch in section {}:\n", i + 1));
+                    format_diff(&mut out, expected, &actual);
+                }
             }
         }
     }
-    Err(out)
+
+    if out.is_empty() { Ok(()) } else { Err(out) }
 }
 
-pub fn update_test_file(path: &Path, test: &TestCase, js_executor: &JsExecutor) -> bool {
-    let new_content = match test {
-        TestCase::Single { code, .. } => {
-            let mut state = State::new();
-            let mut files = MapFileProvider { files: HashMap::new() };
-            let actual = run_compilation(&mut state, code, &mut files, js_executor);
-            format!("{}\n####\n{}\n", code, actual)
-        }
-        TestCase::MultiFile { main_code, files, .. } => {
-            let mut state = State::new();
-            let file_map: HashMap<String, String> = files.iter().cloned().collect();
-            let mut provider = MapFileProvider { files: file_map };
-            let actual = run_compilation(&mut state, main_code, &mut provider, js_executor);
+fn write_files(content: &mut String, files: &[(String, String)]) {
+    for (name, body) in files {
+        content.push_str(&format!("#### {}.ml\n{}\n", name, body));
+    }
+}
 
-            let mut content = main_code.clone();
-            for (name, body) in files {
-                content.push_str(&format!("\n#### {}.ml\n{}", name, body));
-            }
-            content.push_str(&format!("\n####\n{}\n", actual));
-            content
+/// Runs a test and overwrites the test file with the actual output.
+pub fn update_test_file(path: &Path, test: &TestCase, js_executor: &JsExecutor) {
+    let mut content = String::new();
+    match test {
+        TestCase::File { code, files, .. } => {
+            let actual = run_file(code, files, js_executor);
+            content.push_str(code);
+            content.push('\n');
+            write_files(&mut content, files);
+            content.push_str(&format!("####\n{}\n", actual));
         }
-        TestCase::Repl { sections } => {
-            let mut state = State::new();
-            let mut files = MapFileProvider { files: HashMap::new() };
-            let mut accumulated_js: Vec<String> = Vec::new();
-            let mut prev_output = String::new();
-            let mut content = String::from("#### REPL\n");
-
-            for (i, (code, _)) in sections.iter().enumerate() {
+        TestCase::Repl { inputs, files } => {
+            let actuals = run_repl(inputs, files, js_executor);
+            content.push_str("#### REPL\n");
+            for (i, ((code, _), actual)) in zip(inputs, actuals).enumerate() {
                 if i > 0 {
                     content.push_str("#### INPUT\n");
                 }
-                content.push_str(code);
-                content.push('\n');
-
-                let result = state.process(code, &mut files);
-                let actual = match result {
-                    CompilationResult::Error(msg) => msg,
-                    CompilationResult::Success(js) => {
-                        accumulated_js.push(js);
-                        let full_js = accumulated_js.join("\n");
-                        match js_executor.execute_js(&full_js) {
-                            Ok(output) => {
-                                let output = output.trim_end().to_string();
-                                let new_output = if prev_output.is_empty() {
-                                    output.clone()
-                                } else if output.starts_with(&prev_output) {
-                                    output[prev_output.len()..].trim_start_matches('\n').to_string()
-                                } else {
-                                    output.clone()
-                                };
-                                prev_output = output;
-                                new_output
-                            }
-                            Err(e) => format!("JS execution error: {}", e),
-                        }
-                    }
-                };
-
-                content.push_str("####\n");
-                content.push_str(actual.trim_end());
-                content.push('\n');
+                content.push_str(&format!("{}\n####\n{}\n", code, actual));
             }
-
-            content
+            write_files(&mut content, files);
         }
-    };
+    }
 
     let old_content = fs::read_to_string(path).unwrap_or_default();
-    if old_content != new_content {
-        fs::write(path, &new_content).unwrap();
-        true
-    } else {
-        false
+    if old_content != content {
+        fs::write(path, &content).unwrap();
     }
 }
