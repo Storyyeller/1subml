@@ -197,7 +197,7 @@ impl<'a> ExhaustivenessChecker<'a> {
                 }
 
                 for tag in tags.iter() {
-                    if case.covers.contains(&(*p, *tag)) {
+                    if !case.covers.contains(&(*p, *tag)) {
                         num_ignores += 1;
                     }
                 }
