@@ -24,7 +24,6 @@ pub enum SubsumptionCategory {
 #[derive(Debug, Clone)]
 pub struct SubsumptionCheck {
     scopelvl: ScopeLvl,
-    target_type_span: Span,
     sub_hole_src: CoerceSubHoleSrc,
     rhs: Use,
     pub rhs_cat: SubsumptionCategory,
@@ -68,7 +67,6 @@ impl SubsumptionCheck {
 
         Ok(Self {
             scopelvl,
-            target_type_span,
             sub_hole_src,
             rhs,
             rhs_cat,
@@ -94,7 +92,6 @@ impl SubsumptionCheck {
                 func_subsumption_sub(
                     core,
                     self.scopelvl,
-                    self.target_type_span,
                     self.sub_hole_src,
                     self.subs,
                     &lhs_spine,
@@ -109,7 +106,6 @@ impl SubsumptionCheck {
                 func_subsumption_sub(
                     core,
                     self.scopelvl,
-                    self.target_type_span,
                     self.sub_hole_src,
                     self.subs,
                     &self.rhs_spine,
@@ -137,7 +133,6 @@ impl SubsumptionCheck {
 fn func_subsumption_sub(
     core: &mut TypeCheckerCore,
     scopelvl: ScopeLvl,
-    _target_type_span: Span,
     sub_hole_src: CoerceSubHoleSrc,
     mut subs: ParsedTypeSubstitutions,
     lhs_spine: &Option<Rc<SpineConstructor>>,
