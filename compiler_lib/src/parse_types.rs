@@ -189,6 +189,10 @@ impl<'a> TypeParser<'a> {
     }
 
     fn parse_poly_var_pair(&mut self, p1: StringId, p2: StringId) -> Option<(ParsedTypeHead, KindVar)> {
+        if p1 == p2 {
+            return None;
+        }
+
         let (b1, b2) = match (self.local_types.get(&p1), self.local_types.get(&p2)) {
             (Some(LocalBinding::Poly(b1)), Some(LocalBinding::Poly(b2))) => (b1, b2),
             _ => return None,
@@ -204,7 +208,7 @@ impl<'a> TypeParser<'a> {
 
         let names = match (b1.names, b2.names) {
             (NamePair::Single(n1), NamePair::Single(n2)) => NamePair::Pair(n1, n2),
-            _ => return None,
+            _ => return None, // Should be unreachable
         };
 
         Some((ParsedTypeHead::TempPolyVar(b1.loc, names), KindVar::Known(b1.kind.clone())))

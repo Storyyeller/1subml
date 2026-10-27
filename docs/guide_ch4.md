@@ -422,9 +422,9 @@ let _: [T; T$]. foo[T <- T$] => {mut x: T/T$} = foo$;
 
 In this example, the type of the generated `foo$` function is specifically `[T; T$]. foo[T <- T$] => {mut x: T/T$}`, which is a distinct type from `[T; T$]. foo[T <- T$] => {mut x: T <- T$}`.
 
-
-
 Additionally, when pruning unused polymorphic variables prior to spine construction, the removal is skipped if it would require placing part of a pair type. For example in the type `[A; B]. A -> {mut x: A/B}`, `B` is only used contravariantly, so it would normally get replaced by `any`. However, `B` is kept in this case since replacing it would require replacing part of the `A/B` pair.
+
+`A/B` is illegal when A and B are the same name, A or B is not a locally defined polymorphic function parameter, they have different kinds, or refer to parameters defined on different functions.
 
 ## Explicit registration of implicit coercions
 
