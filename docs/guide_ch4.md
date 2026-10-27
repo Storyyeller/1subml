@@ -107,28 +107,26 @@ let f = fun x -> match x with
                  ^~~~~~~
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
-Note: For example, (_, `F, `T) may not be covered.
+Note: For example, (`T, _, `F) may not be covered.
 Note: That case is covered by the match pattern here, but precise exhaustiveness checking requires decomposable patterns. Consider splitting this match pattern into multiple cases.
-| (`T, _, `T) -> 1
-| (_, `T, `T) -> 2
 | (`F, `F, _) -> 3
-  ^~~~~~~~~~~
 | (`F, _, `F) -> 4
 | (_, `F, `F) -> 5
-Hint: Split the above case into multiple cases by adding explicit tags at position (_, _, `<TAGS HERE>).
+  ^~~~~~~~~~~
+;
+Hint: Split the above case into multiple cases by adding explicit tags at position {_0=`<TAGS HERE>}.
 ```
 
-In some cases, you may have to split multiple cases to make the match decomposable. For example, after splitting the ``| (`F, `F, _) -> 3`` match arm following the instructions above,
+In some cases, you may have to split multiple cases to make the match decomposable. For example, following the instructions above, we can split ``| (_, `F, `F) -> 5`` into ``| (`T, `F, `F)`` and ``| (`F, `F, `F)``. However, the compiler will then report that the ``(`F, `F, `F)`` case is unreachable, since it is already covered by ``| (`F, `F, _) -> 3``, so we just remove it:
 
 ```ml
 let f = fun x -> match x with
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
 | (_, `T, `T) -> 2
-| (`F, `F, `T)
-| (`F, `F, `F) -> 3
+| (`F, `F, _) -> 3
 | (`F, _, `F) -> 4
-| (_, `F, `F) -> 5
+| (`T, `F, `F) -> 5
 ;
 ```
 
@@ -140,15 +138,15 @@ let f = fun x -> match x with
                  ^~~~~~~
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
-Note: For example, (`F, `T, `T) may not be covered.
+Note: For example, (`T, `F, `T) may not be covered.
 Note: That case is covered by the match pattern here, but precise exhaustiveness checking requires decomposable patterns. Consider splitting this match pattern into multiple cases.
+let f = fun x -> match x with
 | (`T, `T, _) -> 0
 | (`T, _, `T) -> 1
-| (_, `T, `T) -> 2
   ^~~~~~~~~~~
-| (`F, `F, `T)
-| (`F, `F, `F) -> 3
-Hint: Split the above case into multiple cases by adding explicit tags at position {_0: `<TAGS HERE>}.
+| (_, `T, `T) -> 2
+| (`F, `F, _) -> 3
+Hint: Split the above case into multiple cases by adding explicit tags at position (_, `<TAGS HERE>).
 ```
 
 In fact, in pathological cases, you may have to split an *exponentially large* number of cases to make it decomposable. This is the reason why the compiler doesn't just do it for you automatically.
