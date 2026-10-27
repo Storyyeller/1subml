@@ -1,0 +1,43 @@
+alias e = {type t; v: t; use: t -> int};
+let cell = {mut x = `None 0};
+let f = fun (p: e) -> (
+  mod M = p;
+  let old = cell.x;
+  cell.x <- `Some (fun[T] (x: T) :: (T, M.t) -> (x, M.v));
+  match old with
+  | `Some g -> M.use ((g :> [T]. T -> (T, M.t)) 0)._1
+  | `None _ -> 0
+);
+let a = f ({v=42; use=fun x -> x + 1} :> e);
+print a;
+let b = f ({v=fun y -> y + 1; use=fun g -> g 3} :> e);
+print b;
+
+####
+TypeError: Type M.t defined here escapes its scope.
+let cell = {mut x = `None 0};
+let f = fun (p: e) -> (
+  mod M = p;
+      ^      
+  let old = cell.x;
+  cell.x <- `Some (fun[T] (x: T) :: (T, M.t) -> (x, M.v));
+Note: A value of this type originates here:
+  mod M = p;
+  let old = cell.x;
+  cell.x <- `Some (fun[T] (x: T) :: (T, M.t) -> (x, M.v));
+                                        ^~~                
+  match old with
+  | `Some g -> M.use ((g :> [T]. T -> (T, M.t)) 0)._1
+Note: And is consumed here after escaping the defining scope:
+  cell.x <- `Some (fun[T] (x: T) :: (T, M.t) -> (x, M.v));
+  match old with
+  | `Some g -> M.use ((g :> [T]. T -> (T, M.t)) 0)._1
+                                          ^~~         
+  | `None _ -> 0
+);
+Hint: To narrow down the cause of the type mismatch, consider adding an explicit type annotation here:
+alias e = {type t; v: t; use: t -> int};
+let cell = {mut x: _ = `None 0};
+                 +++             
+let f = fun (p: e) -> (
+  mod M = p;

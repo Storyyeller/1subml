@@ -1,0 +1,15 @@
+let g1 = fun[T] (x: T) :: (T, int) -> (x, 1);
+let g2 = fun[T] (x: T) :: (T, int) -> (x, 2);
+let g = if false then g2 else g1;
+print (g "a"), ((g :> [T]. T -> (T, int)) 0);
+let f = fun[U] (u: U) :: U -> (let g = fun[T] (x: T) :: (T, U) -> (x, u); match `A g with | `A g2 -> ((g2 :> [T]. T -> (T, U)) 0)._1);
+print f 7;
+let n1 = fun[T] (x: T) :: (T, int) -> (x, 1);
+let n2 = fun[T] (x: T) :: (T, float) -> (x, 2.5);
+let n = if true then n2 else n1;
+print (n "z");
+
+####
+("a", 1) (0, 1)
+7
+("z", 2.5)

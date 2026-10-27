@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Robert Grosse. All rights reserved.
+use crate::ast::Kind;
+use crate::ast::SKind;
 use crate::coercion::*;
 use crate::core::*;
 use crate::introspect_types::*;
@@ -18,8 +20,11 @@ impl UnifiedSource {
 #[derive(Debug, Clone)]
 pub struct UnifyConstructors {
     cb: UnwrapCoercionCallback,
+    // Merged params from all incoming values. These are passed to the callback instead
+    // of the params of any individual incoming value, since the callback only runs once.
     params: ConstructorAppParams<Value>,
-    lhs_with_params: Value,
+    // Kind of the constructor application. Unused if params is empty.
+    kind: SKind,
     hole_src: HoleSrc,
     scopelvl: ScopeLvl,
 }
@@ -30,7 +35,7 @@ impl UnifyConstructors {
         lhs: Value,
         edge_context: TypeEdge,
     ) -> Result<(UTypeHead, UnifiedSource), SpannedError> {
-        let (lhs_head, _) = core.get_vhead(lhs)?;
+        let (lhs_head, lhs_span) = core.get_vhead(lhs)?;
         let source = UnifiedSource(lhs);
 
         use UTypeHead::*;
@@ -38,9 +43,22 @@ impl UnifyConstructors {
         match lhs_head {
             VConstructorApplication(..) => Err(ice().into()),
             VTypeConstructor(data) => {
+                let data = data.clone();
                 let res = UTypeConstructor(data.clone());
-                self.cb
-                    .run(core, Some(data.clone()), &self.params, self.lhs_with_params, edge_context)?;
+
+                // Apply the incoming constructor to the merged params.
+                let lhs_with_params = if self.params.0.is_empty() {
+                    lhs
+                } else {
+                    let app = ConstructorAppData {
+                        tycon: lhs,
+                        kind: self.kind,
+                        params: self.params.clone(),
+                    };
+                    core.new_val(VConstructorApplication(app), lhs_span)
+                };
+
+                self.cb.run(core, Some(data), &self.params, lhs_with_params, edge_context)?;
                 Ok((res, source))
             }
 
@@ -100,7 +118,7 @@ impl UnifyKinds {
                     hole_src: self.hole_src,
                     scopelvl: self.scopelvl,
                     params: ConstructorAppParams::new(new_params),
-                    lhs_with_params: lhs,
+                    kind: data.kind.clone(),
                 };
                 let cb_u = core.use_placeholder();
                 core.set_unification_callback(cb_u, UnificationCallback::C(cb), self.span)?;
@@ -120,7 +138,7 @@ impl UnifyKinds {
                 hole_src: self.hole_src,
                 scopelvl: self.scopelvl,
                 params: ConstructorAppParams::empty(),
-                lhs_with_params: lhs,
+                kind: (Kind::Star, self.span),
             }
             .run(core, lhs, edge_context),
         }
@@ -173,15 +191,15 @@ pub fn create_unification_nodes(
                 // This means that we need to get the constructor variable node out of the lhs
                 // so we can connect it to the new UnifyConstructors node.
                 let head = core.get_vhead(lhs)?.0;
-                let lhs_tycon_var = match head {
-                    VTypeHead::VConstructorApplication(data) => data.tycon,
+                let (lhs_tycon_var, kind) = match head {
+                    VTypeHead::VConstructorApplication(data) => (data.tycon, data.kind.clone()),
                     _ => return Err(ice().into()),
                 };
 
                 let cb = UnifyConstructors {
                     cb,
                     params,
-                    lhs_with_params: lhs,
+                    kind,
                     hole_src: hole_data.src,
                     scopelvl,
                 };

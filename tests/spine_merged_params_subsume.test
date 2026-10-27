@@ -1,0 +1,26 @@
+let g1 = fun[T] (x: T) :: (T, int) -> (x, 1);
+let g2 = fun[T] (x: T) :: (T, str) -> (x, "s");
+let g = if true then g2 else g1;
+let h = (g :> [T]. T -> (T, int));
+print (h 0)._1 + 1;
+
+####
+TypeError: Value is required to have type int here:
+let g2 = fun[T] (x: T) :: (T, str) -> (x, "s");
+let g = if true then g2 else g1;
+let h = (g :> [T]. T -> (T, int));
+                            ^~~    
+print (h 0)._1 + 1;
+However, that value may have type str here:
+let g1 = fun[T] (x: T) :: (T, int) -> (x, 1);
+let g2 = fun[T] (x: T) :: (T, str) -> (x, "s");
+                              ^~~               
+let g = if true then g2 else g1;
+let h = (g :> [T]. T -> (T, int));
+Hint: To narrow down the cause of the type mismatch, consider adding an explicit type annotation here:
+let g1 = fun[T] (x: T) :: (T, int) -> (x, 1);
+let g2 = fun[T] (x: T) :: (T, str) -> (x, "s");
+let g: _ = if true then g2 else g1;
+     +++                            
+let h = (g :> [T]. T -> (T, int));
+print (h 0)._1 + 1;

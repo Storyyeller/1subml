@@ -27,7 +27,7 @@ impl InnerCallback {
     fn run(self, core: &mut TypeCheckerCore, lhs: Value, mut edge_context: TypeEdge) -> Result<(), SpannedError> {
         let (v, u) = match self {
             InnerCallback::Sub(sub) => {
-                // Subsumption relies on scopelvl=NO_HOLES to correctly compare the ephemral poly
+                // Subsumption relies on scopelvl=NO_HOLES to correctly compare the ephemeral poly
                 // types used to check subsumption.
                 // Soundness: This is basically the same as if we called core.flow() to add a
                 // new root edge between the resulting types.
