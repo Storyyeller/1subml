@@ -1,0 +1,18 @@
+let y = "outer";
+let f = fun v -> match v with
+| `A x | `B {x; y} -> y;
+print f (`B {x=1; y=2});
+
+####
+SyntaxError: Undefined variable
+let y = "outer";
+let f = fun v -> match v with
+| `A x | `B {x; y} -> y;
+                      ^  
+print f (`B {x=1; y=2});
+Note: A binding with this name was defined previously but was hidden here:
+let y = "outer";
+let f = fun v -> match v with
+| `A x | `B {x; y} -> y;
+                ^        
+print f (`B {x=1; y=2});

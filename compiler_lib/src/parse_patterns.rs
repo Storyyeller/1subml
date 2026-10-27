@@ -392,6 +392,11 @@ impl MergedBindingsForArm {
                 list.1 = None;
             }
         }
+
+        // Names that weren't bound by the first case aren't bound in all cases, so hide them too.
+        for (name, (span, _)) in temp {
+            self.m.entry(name).or_insert(BindingList(span, None));
+        }
     }
 
     pub fn add_bindings(

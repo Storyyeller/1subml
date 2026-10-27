@@ -1,0 +1,8 @@
+let y = "outer";
+let f = fun v -> match v with
+| `A x | `B {x; y} -> x
+| `C -> 0;
+print f (`B {x=1; y=2}), f (`A 3), y;
+
+####
+1 3 outer
