@@ -283,29 +283,34 @@ function initializeRepl(root, compiler, view) {
     const history = [];
     let history_offset = -1;
 
+    // Returns [output, error]. Output may be non-empty even if there is an error,
+    // when the code printed something before throwing at runtime.
     function execCode(script) {
         let compiled;
         try {
-            if (!compiler.process(script)) { return [false, compiler.get_err()]; }
+            if (!compiler.process(script)) { return ['', compiler.get_err()]; }
             compiled = '(' + compiler.get_output() + ')';
         } catch (e) {
-            return [false, 'Internal compiler error: ' + e.toString() +
+            return ['', 'Internal compiler error: ' + e.toString() +
                 '\nIf you see this message, please file an issue on Github with the code required to trigger this error.'];
         }
 
+        // Declared outside the try so that output printed before an exception isn't lost.
+        const p = new Printer;
         try {
-            const p = new Printer;
             const val = eval(compiled);
             if (val !== undefined) p.visitRoot(val);
-            return [true, p.parts.join('')];
+            return [p.parts.join(''), null];
         } catch (e) {
-            return [false, 'An error occurred during evaluation in the repl: ' + e.toString()];
+            return [p.parts.join(''), 'An error occurred during evaluation in the repl: ' + e.toString()];
         }
     }
 
     function processCode(script) {
-        const [success, res] = execCode(script);
-        addOutput(res, success ? 'success' : 'error');
+        const [res, err] = execCode(script);
+        const success = err === null;
+        if (success || res) addOutput(res, 'success');
+        if (!success) addOutput(err, 'error');
         output.scrollTop = output.scrollHeight;
         return success;
     }
