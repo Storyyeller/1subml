@@ -4,6 +4,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use clap::Parser;
+use clap::builder::OsStringValueParser;
+use clap::builder::TypedValueParser;
 use cli_lib::js_executor::JsExecutor;
 use compiler_lib::CompilationResult;
 use compiler_lib::FileProvider;
@@ -21,12 +23,21 @@ struct Args {
     base_dir: PathBuf,
 
     /// Directory containing standard library modules
-    #[arg(long, env = "ONESUBML_STDLIB")]
+    #[arg(long, env = "ONESUBML_STDLIB", value_parser = path_parser())]
     stdlib_dir: Option<PathBuf>,
 
     /// Directory to cache JS execution results (optional)
-    #[arg(long, env = "ONESUBML_CACHE_DIR")]
+    #[arg(long, env = "ONESUBML_CACHE_DIR", value_parser = path_parser())]
     cache_dir: Option<PathBuf>,
+}
+
+/// Like the default PathBuf parser, but allows empty values so that they can be treated as unset.
+fn path_parser() -> impl TypedValueParser<Value = PathBuf> {
+    OsStringValueParser::new().map(PathBuf::from)
+}
+
+fn non_empty(path: Option<PathBuf>) -> Option<PathBuf> {
+    path.filter(|p| !p.as_os_str().is_empty())
 }
 
 struct FileProviderImpl {
@@ -52,7 +63,9 @@ impl FileProvider for FileProviderImpl {
 }
 
 fn main() {
-    let args = Args::parse();
+    let mut args = Args::parse();
+    args.stdlib_dir = non_empty(args.stdlib_dir);
+    args.cache_dir = non_empty(args.cache_dir);
     let js_executor = JsExecutor::new(args.cache_dir);
 
     let mut search_paths = vec![args.base_dir.clone()];

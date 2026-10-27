@@ -150,6 +150,10 @@ pub struct Expr(Expr2);
 impl Expr {
     pub fn to_source(mut self) -> String {
         self.0.add_parens();
+        // The output may be evaluated as a statement, which can't start with "{"
+        if self.0.first() == Token::BRACE {
+            self.0.wrap_in_parens();
+        }
 
         let mut s = "".to_string();
         self.0.write(&mut s);
