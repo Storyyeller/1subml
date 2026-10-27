@@ -47,11 +47,11 @@ pub fn check_kinds(actual: &ast::SKind, expected: &ast::SKind) -> Result<()> {
             return Err(SyntaxError::new2(
                 format!(
                     "TypeError: Type constructor variance mismatch. Expected to be {} here:",
-                    l.variance.0.to_display()
+                    r.variance.0.to_display()
                 ),
-                l.variance.1,
-                format!("Note: But it is {} here:", r.variance.0.to_display()),
                 r.variance.1,
+                format!("Note: But it is {} here:", l.variance.0.to_display()),
+                l.variance.1,
             ));
         }
         check_kinds(&l.kind, &r.kind)?;
