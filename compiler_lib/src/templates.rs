@@ -3,7 +3,6 @@ use crate::ast;
 use crate::ast::Kind;
 use crate::ast::StringId;
 use crate::ast::Variance;
-use crate::kinds::KindVar;
 use crate::spans::*;
 use crate::types::*;
 use std::iter::zip;
@@ -66,7 +65,7 @@ pub enum ParsedTypeHead {
     // Invariant: vec is sorted by tag
     Record(
         Vec<(StringId, (Span, VarianceInvPair))>,
-        Vec<(StringId, (Span, (RcParsedType, KindVar)))>,
+        Vec<(StringId, (Span, (RcParsedType, ast::SKind)))>,
         // extra aliases: Only used temporarily during mod instantiation.
         Vec<(StringId, TyConDefInd)>,
     ),
@@ -286,8 +285,9 @@ fn walk_tree_mut_sub<T: TemplateVisitorMut>(
             for (_, (_, param)) in fields.iter_mut() {
                 walk_inv_pair_mut(visitor, param, context)?;
             }
-            for (_, (_, (tree, _))) in aliases.iter_mut() {
-                walk_tree_mut_sub(visitor, tree, context.invariant())?;
+            for (_, (_, (tree, kind))) in aliases.iter_mut() {
+                // Aliases have their own kind, unlike fields, which always have kind Star.
+                walk_tree_mut_sub(visitor, tree, context.invariant().with_kind(&kind.0))?;
             }
         }
         Constructor(con, con_kind, params) => {

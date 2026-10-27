@@ -1,0 +1,18 @@
+type foo[+T] = T;
+alias s = constructor-of!({type T; alias a: foo; x: T -> T});
+let f = fun (r: s[int]) -> (mod M = r; let z: M.a[str] = foo "x"; 1);
+print 1;
+
+####
+TypeError: Type constructor has 0 parameters here:
+type foo[+T] = T;
+alias s = constructor-of!({type T; alias a: foo; x: T -> T});
+let f = fun (r: s[int]) -> (mod M = r; let z: M.a[str] = foo "x"; 1);
+                  ^~~                                                 
+print 1;
+Note: But it is expected to have 1 parameters here:
+type foo[+T] = T;
+alias s = constructor-of!({type T; alias a: foo; x: T -> T});
+                                            ^~~               
+let f = fun (r: s[int]) -> (mod M = r; let z: M.a[str] = foo "x"; 1);
+print 1;

@@ -11,7 +11,6 @@ use crate::ast::*;
 use crate::coercion::CoercionTargetCategory;
 use crate::core::*;
 use crate::instantiate::*;
-use crate::kinds::KindVar;
 use crate::prune_unused_poly_vars::*;
 use crate::spans::*;
 use crate::templates::*;
@@ -488,7 +487,7 @@ impl<'a> TemplateSerializer<'a> {
         &mut self,
         poly_params: &[(SKind, StringId)],
         fields: &[(StringId, (Span, VarianceInvPair))],
-        aliases: &[(StringId, (Span, (RcParsedType, KindVar)))],
+        aliases: &[(StringId, (Span, (RcParsedType, SKind)))],
         variance: Variance,
     ) -> Result<(), ICE> {
         self.w("{");

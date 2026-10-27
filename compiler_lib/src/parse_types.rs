@@ -386,11 +386,13 @@ impl<'a> TypeParser<'a> {
                                     ty.0,
                                 ));
                             }
+                            let kind = kind.force()?;
                             parsed_aliases.push((name, (name_span, (ty, kind))));
                         }
                     }
                 }
                 self.local_types.unwind(mark);
+
                 self.sort_and_dedup(&mut parsed_fields, "record type field")?;
                 self.sort_and_dedup(&mut parsed_aliases, "record alias member")?;
                 let head = ParsedTypeHead::Record(parsed_fields, parsed_aliases, Vec::new());
@@ -799,7 +801,7 @@ impl<'a> TypeParser<'a> {
         Ok(())
     }
 
-    /// Check that type parameters are used in positions consistent with their declared variance   
+    /// Check that type parameters are used in positions consistent with their declared variance
     fn parse_and_check_newtype_rhs(
         &mut self,
         def: &ast::NewtypeDef,

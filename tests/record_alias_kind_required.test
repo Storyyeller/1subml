@@ -1,0 +1,5 @@
+let _ = fun (x: {alias a: _}) -> x;
+####
+TypeError: An explicit kind annotation is required here.
+let _ = fun (x: {alias a: _ as [...] }) -> x;
+                           ++++++++++

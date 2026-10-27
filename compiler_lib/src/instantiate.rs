@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Robert Grosse. All rights reserved.
 use crate::ast::StringId;
 use crate::core::*;
+use crate::kinds::KindVar;
 use crate::spans::ICE;
 use crate::spans::Span;
 use crate::spans::ice;
@@ -186,7 +187,7 @@ impl Materialize for Value {
                 let mut aliases = HashMap::new();
                 for &(name, (_, (ref tree, ref kind))) in template_aliases {
                     let p = m.materialize_pair(tree)?;
-                    let binding = TypeBinding::inspect(m.core, p, kind)?;
+                    let binding = TypeBinding::inspect(m.core, p, &KindVar::Known(kind.clone()))?;
                     aliases.insert(name, binding);
                 }
                 for &(name, ind) in extra_aliases {

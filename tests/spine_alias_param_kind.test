@@ -1,0 +1,7 @@
+type foo[+T] = T;
+alias s = constructor-of!({type T; alias a: foo; x: T -> T});
+let f = fun (r: s[foo]) -> (mod M = r; let z: M.a[str] = foo "x"; z);
+print f ({alias a=foo; x=fun y -> y} :> {type T; alias a: foo; x: T -> T});
+
+####
+x

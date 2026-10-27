@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Robert Grosse. All rights reserved.
 use crate::ast::*;
-use crate::kinds::KindVar;
 use crate::spans::*;
 use crate::templates::*;
 use std::collections::HashMap;
@@ -95,7 +94,7 @@ pub fn prune_unused_poly_vars(
         let ty = Rc::make_mut(ty);
         if let ParsedTypeHead::Record(_, aliases, _) = &mut ty.1 {
             for (name, span, kind, head) in aliases_to_add {
-                aliases.push((name, (span, (Rc::new((span, head)), KindVar::Known(kind)))));
+                aliases.push((name, (span, (Rc::new((span, head)), kind))));
             }
             // Now that we've added aliases, we need to re-sort them to maintain invariant.
             aliases.sort_by_key(|(name, _)| strings.resolve(name));

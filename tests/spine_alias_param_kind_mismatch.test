@@ -1,0 +1,27 @@
+type foo[+T] = T;
+alias s1 = constructor-of!({type T; alias a: foo; x: T -> T});
+alias s2 = constructor-of!({type T; alias a: int; x: T -> T});
+let f = fun (r: s1[foo]) -> 1;
+let g = fun (r: s2[int]) -> f r;
+print 1;
+
+####
+TypeError: Value is required to have type {type T; x: (T -> T); alias a: #0} as [^[+]] here:
+alias s1 = constructor-of!({type T; alias a: foo; x: T -> T});
+alias s2 = constructor-of!({type T; alias a: int; x: T -> T});
+let f = fun (r: s1[foo]) -> 1;
+                ^~~~~~~        
+let g = fun (r: s2[int]) -> f r;
+print 1;
+However, that value may have type {type T; x: (T -> T); alias a: #0} as [^] here:
+alias s2 = constructor-of!({type T; alias a: int; x: T -> T});
+let f = fun (r: s1[foo]) -> 1;
+let g = fun (r: s2[int]) -> f r;
+                ^~~~~~~          
+print 1;
+Note: Type mismatch was detected starting from this expression:
+alias s2 = constructor-of!({type T; alias a: int; x: T -> T});
+let f = fun (r: s1[foo]) -> 1;
+let g = fun (r: s2[int]) -> f r;
+                            ^~~  
+print 1;
