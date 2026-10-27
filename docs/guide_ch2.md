@@ -89,7 +89,7 @@ Each `_` in the source code creates a fresh inference variable whose type will b
 
 * Recursive types: ``rec list = [`Some (int, list) | `None]``
 
-The general form of recursive types is `rec name = type`, where `name` can appear within `type`. In order to ensure that the recursive type is well-formed, `type` must be a record, function, variant, or recursive type.
+The general form of recursive types is `rec name = type`, where `name` can appear within `type`. In order to ensure that the recursive type is well-formed, `type` must be a constructor application, record, function, or variant type.
 
 Recursive types written this way are *equirecursive*, meaning that each type is *equal* to its infinite unrolling, with no separate wrapping or unwrapping steps required. This means that there can be multiple different representations of the same underlying type. For example, the above type could alternatively be written ```rec list=[`Nil | `Cons (int, [`Nil | `Cons (int, list)])]``` or even ```[`Nil | `Cons (int, rec list=[`Nil | `Cons (int, list)])]```. All of these result in the same infinite expansion, and thus are considered alternate representations of the same type.
 

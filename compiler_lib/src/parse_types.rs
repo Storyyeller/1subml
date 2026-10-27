@@ -430,7 +430,7 @@ impl<'a> TypeParser<'a> {
                         body: sub,
                     }),
                     _ => {
-                        // This should be unreachable due to the early return in the unused case above.
+                        // This case should only be reachable with directly nested recursive types, e.g. rec a = rec b = (a, b).
                         return Err(SyntaxError::new1(
                             "SyntaxError: Recursive types must be defined as a constructor application, function, record, or variant.",
                             sub.0,
