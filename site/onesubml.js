@@ -59,7 +59,7 @@ const parser = {
 
         // Tag: backtick followed by identifier
         if (stream.eat('`')) {
-            stream.match(/^[A-Za-z_$][\w$]*/);
+            stream.match(/^[A-Za-z_$][A-Za-z0-9_$]*/);
             return 'tagName';
         }
 
@@ -87,7 +87,7 @@ const parser = {
         }
 
         // Identifiers and keywords
-        if (stream.match(/^[A-Za-z_$][\w$]*/)) {
+        if (stream.match(/^[A-Za-z_$][A-Za-z0-9_$]*/)) {
             const word = stream.current();
             if (keywords.has(word)) return 'keyword';
             if (builtins.has(word)) return 'bool';

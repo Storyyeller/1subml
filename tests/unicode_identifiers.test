@@ -1,0 +1,9 @@
+let café = 4;
+let x = {café};
+print x.café;
+####
+SyntaxError: Invalid token.
+let café = 4;
+       ^       
+let x = {café};
+print x.café;

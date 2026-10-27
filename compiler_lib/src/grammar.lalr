@@ -22,7 +22,7 @@ match {
 }
 
 
-StringIdent: &'input str = r"[A-Za-z_$][\w$]*"=> <>;
+StringIdent: &'input str = r"[A-Za-z_$][A-Za-z0-9_$]*"=> <>;
 Ident: ast::StringId = StringIdent => ctx.strings.get_or_intern(<>);
 Tag: ast::StringId = "`" <Ident>;
 
