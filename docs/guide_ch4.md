@@ -365,7 +365,7 @@ Unused polymorphic parameters are removed prior to spine construction. This mean
 
 Additionally, for polymorphic functions, parameters which are only used covariantly are replaced by `never` and parameters which are only used contravariantly are replaced by `any`. For example, `[A; B; C]. (A, B) -> (B, C)` is equivalent to `[B]. (any, B) -> (B, never)`.
 
-For polymorphic records, this is swapped. Covariant-only parameters are replaced by `any` and contravariant-only parameters are replaced by `never`. Additionally, when a parameter is removed from a polymorphic record, an alias member of the same name is added. This means that `{type a; type b; f: a -> b}` becomes the type `{alias a: never; alias b: any; f: never -> any}`.
+For polymorphic records, this is swapped. Covariant-only parameters are replaced by `any` and contravariant-only parameters are replaced by `never`. Additionally, when a partially used parameter is removed from a polymorphic record like this, an alias member of the same name is added. No alias member is added for parameters that are completely unused. This means that `{type a; type b; type c; f: a -> b}` becomes the type `{alias a: never as []; alias b: any as []; f: never -> any}`.
 
 ## Invariant pairs
 
