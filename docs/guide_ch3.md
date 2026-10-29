@@ -440,6 +440,8 @@ export {
 }
 ```
 
+A file with no `export` declaration exports nothing, as if it ended with `export {}`. Such files can still be imported for their side effects.
+
 The `export` declaration uses ordinary record type syntax, meaning that you can specify an *existential* record type with type parameters. This lets you hide the actual types of the values from users and replace them with fresh abstract types:
 
 ```ml

@@ -651,20 +651,13 @@ fn compile_imported_file(
         Ok(bindings)
     })?;
 
+    // No explicit exports is equivalent to export {}.
     let mut fields = Vec::new();
     if let Some(exports) = parsed.exports.as_ref() {
         for (name, _) in exports.field_keys()? {
             let expr = vars.get(&name).ok_or_else(ice)?.clone();
             fields.push((ctx.get_new(name), expr));
         }
-    } else {
-        // No explicit exports, so just include all available bindings.
-        for (name, expr) in vars.iter() {
-            fields.push((ctx.get_new(*name), expr.clone()));
-        }
-
-        // Have to sort fields to ensure deterministic output
-        fields.sort_unstable_by_key(|(name, _)| name.clone());
     }
     let all = ctx.new_temp_var_assign(js::obj(fields), exprs);
 

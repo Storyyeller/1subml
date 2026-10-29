@@ -1025,17 +1025,14 @@ impl<'a> Typeck<'a> {
             let lst = temp.core.v_as_spine_or_type(target_type.0)?;
             temp.pin_existential_type((id.0, span), lst, None, &exports.coercions)?
         } else {
-            // No explicit exports case: Just export all available var and type bindings.
-            let mut aliases = HashMap::new();
-            let mut fields = HashMap::new();
-            for (name, vb) in temp.bindings.vars.iter() {
-                fields.insert(*name, (vb.val, None, vb.span));
-            }
-            for (name, ty) in temp.bindings.types.iter() {
-                aliases.insert(*name, ty.clone());
-            }
-
-            temp.core.new_val(VTypeHead::VObj { fields, aliases }, parsed.statements.1)
+            // No explicit exports is equivalent to export {}.
+            temp.core.new_val(
+                VTypeHead::VObj {
+                    fields: HashMap::new(),
+                    aliases: HashMap::new(),
+                },
+                parsed.statements.1,
+            )
         };
 
         // Important: We need to avoid resetting scopelvl because types defined in the imported

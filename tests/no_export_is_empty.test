@@ -1,0 +1,19 @@
+import M;
+print M.x;
+#### M.ml
+print "loading M";
+let x = 42;
+####
+TypeError: Missing field x.
+import M;
+print M.x;
+       ^~  
+Note: Field is required here:
+import M;
+print M.x;
+       ^~  
+Note: But the record is defined without that field here:
+print "loading M";
+^~~~~~~~~~~~~~~~~~~
+let x = 42;
+~~~~~~~~~~~
