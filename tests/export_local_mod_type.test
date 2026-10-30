@@ -1,0 +1,20 @@
+import M;
+#### M.ml
+mod N = ({a=1; f=fun (x: int) -> x} :> {type t; a: t; f: t -> int});
+let a = N.a;
+export {
+    a: N.t;
+};
+####
+TypeError: Export type annotation refers to file-local type.
+Hint: Consider exporting the type as an abstract type, e.g. export {type T; ...};
+let a = N.a;
+export {
+    a: N.t;
+       ^~~  
+};
+Note: Type N.t is defined here:
+mod N = ({a=1; f=fun (x: int) -> x} :> {type t; a: t; f: t -> int});
+    ^                                                                
+let a = N.a;
+export {

@@ -1,0 +1,21 @@
+import M;
+#### M.ml
+type T = {x: int};
+alias A = (int, T);
+let v = (1, T {x=3});
+export {
+    v: A;
+};
+####
+TypeError: Export type annotation refers to file-local type.
+Hint: Consider exporting the type as an abstract type, e.g. export {type T; ...};
+let v = (1, T {x=3});
+export {
+    v: A;
+    ^     
+};
+Note: Type T is defined here:
+type T = {x: int};
+     ^             
+alias A = (int, T);
+let v = (1, T {x=3});

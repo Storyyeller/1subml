@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 use crate::ast;
 use crate::ast::StringId;
+use crate::check_exports::check_export_type;
 use crate::coercion::*;
 use crate::core::*;
 use crate::introspect_types::*;
@@ -125,13 +126,6 @@ impl<T> BindingMap<T> {
 
     pub fn insert(&mut self, name: StringId, binding: T) {
         self.0.insert(name, MaybeBinding::Def(binding));
-    }
-
-    fn iter(&self) -> impl Iterator<Item = (&StringId, &T)> {
-        self.0.m.iter().filter_map(|(k, v)| match v {
-            MaybeBinding::Def(b) => Some((k, b)),
-            _ => None,
-        })
     }
 
     fn get(&self, name: StringId, msg: &str, span: Span) -> Result<&T> {
@@ -972,6 +966,9 @@ impl<'a> Typeck<'a> {
     }
 
     pub fn check_module_file(&mut self, id: ast::ImportId, parsed: &ast::File) -> Result<()> {
+        // Any custom types created from here on are local to this file.
+        let first_local_tycon = self.core.tycons.len();
+
         // To compile a module, we need to create new bindings to avoid using bindings that were
         // already defined in REPL mode, but we also need to re-add the builtin types.
         let mut temp_bindings = Bindings::new_with_builtins(self.builtin_types);
@@ -994,7 +991,17 @@ impl<'a> Typeck<'a> {
 
         let new = if let Some(exports) = &parsed.exports {
             let span = exports.target.ty.1;
+            let first_export_node = temp.core.r.len();
             let (target_type, subs) = temp.type_parser().parse_coerce_target(&exports.target, None)?;
+            // Check that export annotations don't contain any local types or inference variables.
+            check_export_type(
+                temp.core,
+                temp.strings,
+                first_local_tycon,
+                first_export_node,
+                target_type.0,
+                span,
+            )?;
 
             let mut fields = HashMap::new();
             for (name, name_span) in exports.field_keys()? {

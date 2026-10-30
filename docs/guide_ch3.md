@@ -467,6 +467,36 @@ export {
 } with [t=int]
 ```
 
+Export types must be complete: unlike type annotations elsewhere, they can't contain `_`, either directly or via type aliases. This ensures that different importers of the same file can't interfere with each other. If exported types could contain inference variables, then you could get a type error from different files using the same import with different types, making it impossible to type check each file in isolation.
+
+Exported types also can't refer to types defined in the same file, such as [newtypes](guide_ch2.md#newtype-definitions) or types pinned by `mod` bindings. Instead, export them as abstract type members:
+
+```ml
+type T = {x: int};
+let v = T {x=3};
+let f = fun t -> t.x;
+
+export {
+    type Foo; // Exported copy of T
+    v: Foo; // v: T; would be an error here as T is file-local
+    f: Foo -> int;
+}
+```
+
+If you want importers to still be able to see through the abstract type, you can export the coercion functions as well and register them as [implicit coercions](guide_ch4.md#explicit-registration-of-implicit-coercions):
+
+```ml
+type T = {x: int};
+let v = T {x=3};
+
+export {
+    type T;
+    T: {x: int} => T;
+    T$: T => {x: int};
+    v: T;
+} implicit{T: T$ _}
+```
+
 ## Import ordering
 
 Imports must form an acyclic graph. There is currently no way to have multi-file cyclic dependencies in 1SubML.

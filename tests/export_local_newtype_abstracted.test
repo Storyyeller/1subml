@@ -1,0 +1,16 @@
+import M;
+print M.v.x;
+let w: M.T = M.T {x=4};
+print w.x;
+#### M.ml
+type T = {x: int};
+let v = T {x=3};
+export {
+    type T;
+    T: {x: int} => T;
+    T$: T => {x: int};
+    v: T;
+} implicit{T: T$ _}
+####
+3
+4

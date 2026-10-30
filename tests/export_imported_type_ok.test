@@ -1,0 +1,22 @@
+import A;
+import B;
+print A.unwrap (B.double (A.wrap 21));
+#### A.ml
+let wrap = fun (x: int) -> x;
+let unwrap = fun (x: int) -> x;
+export {
+    type t;
+    wrap: int -> t;
+    unwrap: t -> int;
+}
+#### B.ml
+import A;
+import A{t; wrap; unwrap};
+alias u = t;
+let double = fun (x: t) -> wrap (unwrap x * 2);
+export {
+    alias t: u;
+    double: u -> A.t;
+}
+####
+42

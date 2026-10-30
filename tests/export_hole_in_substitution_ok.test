@@ -1,0 +1,12 @@
+import M;
+print M.plus_one M.zero;
+#### M.ml
+let zero = 0;
+let plus_one = fun x -> x + 1;
+export {
+    type t;
+    zero: t;
+    plus_one: t -> t;
+} with [t=_]
+####
+1

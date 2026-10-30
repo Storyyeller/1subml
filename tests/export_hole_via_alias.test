@@ -1,0 +1,19 @@
+import M;
+#### M.ml
+alias a = _;
+let f = fun (x: int) -> x;
+export {
+    f: a -> int;
+};
+####
+TypeError: Export type annotations can't contain inferred types.
+alias a = _;
+          ^  
+let f = fun (x: int) -> x;
+export {
+Note: Type is exported here:
+let f = fun (x: int) -> x;
+export {
+    f: a -> int;
+       ^~~~~~~~  
+};

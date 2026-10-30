@@ -3,6 +3,7 @@
 
 mod ast;
 mod build_graph;
+mod check_exports;
 mod codegen;
 mod coercion;
 mod core;

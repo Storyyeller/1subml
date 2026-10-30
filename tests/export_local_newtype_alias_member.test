@@ -1,0 +1,20 @@
+import M;
+#### M.ml
+type T = {x: int};
+export {
+    alias t: T;
+};
+####
+TypeError: Export type annotation refers to file-local type.
+Hint: Consider exporting the type as an abstract type, e.g. export {type T; ...};
+type T = {x: int};
+export {
+       ^~
+    alias t: T;
+};
+~  
+Note: Type T is defined here:
+type T = {x: int};
+     ^             
+export {
+    alias t: T;

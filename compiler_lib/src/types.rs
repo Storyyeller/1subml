@@ -562,6 +562,10 @@ impl TyConArena {
         &self.defs[ind.i()]
     }
 
+    pub fn len(&self) -> usize {
+        self.defs.len()
+    }
+
     pub fn get_spine_key(&self, ind: TyConDefInd) -> Option<&SpineStructureKey> {
         // Doesn't have to be fast because this is only used for error messages.
         for (key, &val) in self.spines.iter() {
