@@ -1,0 +1,33 @@
+import B;
+import C;
+import D;
+let x: D.t = B.mk 21;
+print C.get (B.mk 21), C.get x, D.get (B.mk 3), C.get (D.mk 4), C.get_rec (B.mk_rec 7);
+#### B.ml
+import D;
+let mk = D.mk;
+let mk_rec = fun (x: int) -> {a=D.mk x};
+export {
+    mk: int -> D.t;
+    mk_rec: int -> {a: D.t};
+}
+#### C.ml
+import D;
+alias u = D.t;
+let get = D.get;
+let get_rec = fun (r: {a: u}) -> D.get r.a;
+export {
+    alias t: u;
+    get: u -> int;
+    get_rec: {a: u} -> int;
+}
+#### D.ml
+let mk = fun (x: int) -> x;
+let get = fun (x: int) -> x;
+export {
+    type t;
+    mk: int -> t;
+    get: t -> int;
+}
+####
+21 21 3 4 7

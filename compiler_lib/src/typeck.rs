@@ -6,6 +6,7 @@ use crate::ast::StringId;
 use crate::check_exports::check_export_type;
 use crate::coercion::*;
 use crate::core::*;
+use crate::interface::Interface;
 use crate::introspect_types::*;
 use crate::kinds::*;
 use crate::parse_patterns::*;
@@ -228,7 +229,7 @@ impl Bindings {
 pub struct TypeckState {
     core: TypeCheckerCore,
     bindings: Bindings,
-    imports: HashMap<ast::ImportId, Value>,
+    imports: HashMap<ast::ImportId, Interface>,
 
     TY_BOOL: TyConDefInd,
     TY_FLOAT: TyConDefInd,
@@ -288,7 +289,7 @@ impl TypeckState {
 pub struct Typeck<'a> {
     core: &'a mut TypeCheckerCore,
     bindings: &'a mut Bindings,
-    imports: &'a mut HashMap<ast::ImportId, Value>,
+    imports: &'a mut HashMap<ast::ImportId, Interface>,
     strings: &'a mut lasso::Rodeo,
     TY_BOOL: TyConDefInd,
     TY_FLOAT: TyConDefInd,
@@ -830,16 +831,17 @@ impl<'a> Typeck<'a> {
                 self.check_expr(expr, TOP)?;
             }
             Import(lhs, rhs) => {
-                let v = self.imports.get(&lhs.0).ok_or_else(ice)?;
+                // Each import gets a fresh copy of the exported types.
+                let v = self.imports.get(&lhs.0).ok_or_else(ice)?.load(self.core)?;
                 use ast::ImportStyle::*;
                 match rhs {
                     Full(name) => {
-                        let mut binding = ValueBinding::new(*v, name.1);
+                        let mut binding = ValueBinding::new(v, name.1);
                         binding.is_mod = true;
                         self.bindings.vars.insert(name.0, binding);
                     }
                     Fields(import_fields) => {
-                        let (vhead, _) = self.core.get_vhead(*v)?;
+                        let (vhead, _) = self.core.get_vhead(v)?;
                         if let VTypeHead::VObj { fields, aliases } = vhead {
                             for na in import_fields.iter() {
                                 let name = na.name.0;
@@ -1047,7 +1049,8 @@ impl<'a> Typeck<'a> {
         // the imported files are concatenated at the start, except that the bindings aren't
         // visible unless explicitly imported.
         self.bindings.scopelvl = temp.bindings.scopelvl;
-        self.imports.insert(id, new);
+        // Importers only see the exported types, not the original type graph.
+        self.imports.insert(id, Interface::extract(self.core, new)?);
         Ok(())
     }
 

@@ -11,6 +11,7 @@ mod exhaustiveness;
 #[rustfmt::skip]
 mod grammar;
 mod instantiate;
+mod interface;
 mod introspect_types;
 mod js;
 mod kinds;
