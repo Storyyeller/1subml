@@ -6,7 +6,7 @@ use crate::ast::StringId;
 use crate::check_exports::check_export_type;
 use crate::coercion::*;
 use crate::core::*;
-use crate::interface::Interface;
+use crate::interface::*;
 use crate::introspect_types::*;
 use crate::kinds::*;
 use crate::parse_patterns::*;
@@ -227,9 +227,14 @@ impl Bindings {
 
 #[allow(non_snake_case)]
 pub struct TypeckState {
+    /// The interfaces of all module files checked so far.
+    interfaces: HashMap<ast::ImportId, Interface>,
+
+    // State for the main script, which persists between scripts in REPL mode.
+    // Module files are each checked with their own fresh state instead.
     core: TypeCheckerCore,
     bindings: Bindings,
-    imports: HashMap<ast::ImportId, Interface>,
+    loaded: LoadedModules,
 
     TY_BOOL: TyConDefInd,
     TY_FLOAT: TyConDefInd,
@@ -258,9 +263,11 @@ impl TypeckState {
         let TY_STR = add_builtin_type!("str");
 
         Self {
+            interfaces: HashMap::new(),
+
             core,
             bindings: Bindings::new_with_builtins(&builtin_types),
-            imports: HashMap::new(),
+            loaded: LoadedModules::new(),
 
             TY_BOOL,
             TY_FLOAT,
@@ -270,18 +277,44 @@ impl TypeckState {
         }
     }
 
-    pub fn with<'a>(&'a mut self, strings: &'a mut lasso::Rodeo) -> Typeck<'a> {
+    pub fn check_script(&mut self, strings: &mut lasso::Rodeo, parsed: &ast::File) -> Result<()> {
         Typeck {
             core: &mut self.core,
             bindings: &mut self.bindings,
-            imports: &mut self.imports,
+            interfaces: &self.interfaces,
+            loaded: &mut self.loaded,
             strings,
             TY_BOOL: self.TY_BOOL,
             TY_FLOAT: self.TY_FLOAT,
             TY_INT: self.TY_INT,
             TY_STR: self.TY_STR,
-            builtin_types: &self.builtin_types,
         }
+        .check_script(parsed)
+    }
+
+    pub fn check_module_file(&mut self, strings: &mut lasso::Rodeo, id: ast::ImportId, parsed: &ast::File) -> Result<()> {
+        // Each module file is checked independently, using a fresh type checker state.
+        // The builtin types are added in the same order, so they have the same indices.
+        let mut core = TypeCheckerCore::new();
+        for &(name, _) in self.builtin_types.iter() {
+            core.add_builtin_type(name);
+        }
+
+        let interface = Typeck {
+            core: &mut core,
+            bindings: &mut Bindings::new_with_builtins(&self.builtin_types),
+            interfaces: &self.interfaces,
+            loaded: &mut LoadedModules::new(),
+            strings,
+            TY_BOOL: self.TY_BOOL,
+            TY_FLOAT: self.TY_FLOAT,
+            TY_INT: self.TY_INT,
+            TY_STR: self.TY_STR,
+        }
+        .check_module_file(id, parsed)?;
+
+        self.interfaces.insert(id, interface);
+        Ok(())
     }
 }
 
@@ -289,14 +322,13 @@ impl TypeckState {
 pub struct Typeck<'a> {
     core: &'a mut TypeCheckerCore,
     bindings: &'a mut Bindings,
-    imports: &'a mut HashMap<ast::ImportId, Interface>,
+    interfaces: &'a HashMap<ast::ImportId, Interface>,
+    loaded: &'a mut LoadedModules,
     strings: &'a mut lasso::Rodeo,
     TY_BOOL: TyConDefInd,
     TY_FLOAT: TyConDefInd,
     TY_INT: TyConDefInd,
     TY_STR: TyConDefInd,
-
-    builtin_types: &'a [(StringId, TyConDefInd)],
 }
 impl<'a> Typeck<'a> {
     fn type_parser(&mut self) -> TypeParser<'_> {
@@ -831,8 +863,7 @@ impl<'a> Typeck<'a> {
                 self.check_expr(expr, TOP)?;
             }
             Import(lhs, rhs) => {
-                // Each import gets a fresh copy of the exported types.
-                let v = self.imports.get(&lhs.0).ok_or_else(ice)?.load(self.core)?;
+                let v = load_module(self.core, self.interfaces, self.loaded, lhs.0)?;
                 use ast::ImportStyle::*;
                 match rhs {
                     Full(name) => {
@@ -967,51 +998,25 @@ impl<'a> Typeck<'a> {
         Ok(())
     }
 
-    pub fn check_module_file(&mut self, id: ast::ImportId, parsed: &ast::File) -> Result<()> {
-        // Any custom types created from here on are local to this file.
-        let first_local_tycon = self.core.tycons.len();
-
-        // To compile a module, we need to create new bindings to avoid using bindings that were
-        // already defined in REPL mode, but we also need to re-add the builtin types.
-        let mut temp_bindings = Bindings::new_with_builtins(self.builtin_types);
-        temp_bindings.scopelvl = self.bindings.scopelvl;
-
-        let mut temp = Typeck {
-            core: self.core,
-            bindings: &mut temp_bindings,
-            imports: self.imports,
-            strings: self.strings,
-            TY_BOOL: self.TY_BOOL,
-            TY_FLOAT: self.TY_FLOAT,
-            TY_INT: self.TY_INT,
-            TY_STR: self.TY_STR,
-            builtin_types: self.builtin_types,
-        };
+    fn check_module_file(&mut self, id: ast::ImportId, parsed: &ast::File) -> Result<Interface> {
         for item in parsed.statements.0.iter() {
-            temp.check_statement(item, false)?;
+            self.check_statement(item, false)?;
         }
 
         let new = if let Some(exports) = &parsed.exports {
             let span = exports.target.ty.1;
-            let first_export_node = temp.core.r.len();
-            let (target_type, subs) = temp.type_parser().parse_coerce_target(&exports.target, None)?;
+            let first_export_node = self.core.r.len();
+            let (target_type, subs) = self.type_parser().parse_coerce_target(&exports.target, None)?;
             // Check that export annotations don't contain any local types or inference variables.
-            check_export_type(
-                temp.core,
-                temp.strings,
-                first_local_tycon,
-                first_export_node,
-                target_type.0,
-                span,
-            )?;
+            check_export_type(self.core, self.strings, first_export_node, target_type.0, span)?;
 
             let mut fields = HashMap::new();
             for (name, name_span) in exports.field_keys()? {
-                let v = temp.bindings.lookup_var(name, name_span)?.val;
+                let v = self.bindings.lookup_var(name, name_span)?.val;
                 fields.insert(name, (v, None, name_span));
             }
             // The actual type of the exported bindings
-            let lhs = temp.core.new_val(
+            let lhs = self.core.new_val(
                 VTypeHead::VObj {
                     fields,
                     aliases: HashMap::new(),
@@ -1020,22 +1025,25 @@ impl<'a> Typeck<'a> {
             );
             // Check actual against expected type.
             let cb = SubsumptionCheck::new(
-                temp.core,
-                temp.bindings.scopelvl,
+                self.core,
+                self.bindings.scopelvl,
                 span,
                 exports.target.hole_src_for_implicit_substitution(),
                 target_type.1,
                 subs,
             )?;
-            let (v, u) = cb.run(temp.core, lhs)?;
-            temp.core.flow(v, u, exports.target.ty.1);
+            let (v, u) = cb.run(self.core, lhs)?;
+            self.core.flow(v, u, exports.target.ty.1);
 
             // target_type.0 is the abstracted (existential) type. Now we need to pin it by creating new types.
-            let lst = temp.core.v_as_spine_or_type(target_type.0)?;
-            temp.pin_existential_type((id.0, span), lst, None, &exports.coercions)?
+            let lst = self.core.v_as_spine_or_type(target_type.0)?;
+            let new = self.pin_existential_type((id.0, span), lst, None, &exports.coercions)?;
+            // The type checker state is discarded after this, so make sure all checks actually run.
+            self.core.run_pending_checks(self.strings)?;
+            new
         } else {
             // No explicit exports is equivalent to export {}.
-            temp.core.new_val(
+            self.core.new_val(
                 VTypeHead::VObj {
                     fields: HashMap::new(),
                     aliases: HashMap::new(),
@@ -1044,21 +1052,16 @@ impl<'a> Typeck<'a> {
             )
         };
 
-        // Important: We need to avoid resetting scopelvl because types defined in the imported
-        // file can leak through the returned bindings. Essentially, type checking behaves as if
-        // the imported files are concatenated at the start, except that the bindings aren't
-        // visible unless explicitly imported.
-        self.bindings.scopelvl = temp.bindings.scopelvl;
         // Importers only see the exported types, not the original type graph.
-        self.imports.insert(id, Interface::extract(self.core, new)?);
-        Ok(())
+        Ok(Interface::extract(self.core, id, new)?)
     }
 
-    pub fn check_script(&mut self, parsed: &ast::File) -> Result<()> {
+    fn check_script(&mut self, parsed: &ast::File) -> Result<()> {
         // Tell type checker to start keeping track of changes to the type state so we can roll
         // back all the changes if the script contains an error.
         self.core.save();
         let mark = self.bindings.unwind_point();
+        let loaded_mark = self.loaded.unwind_point();
 
         let len = parsed.statements.0.len();
         for (i, item) in parsed.statements.0.iter().enumerate() {
@@ -1069,6 +1072,7 @@ impl<'a> Typeck<'a> {
                 // Roll back changes to the type state and bindings
                 self.core.revert();
                 self.bindings.unwind(mark);
+                self.loaded.unwind(loaded_mark);
                 return Err(e);
             }
         }
@@ -1077,6 +1081,7 @@ impl<'a> Typeck<'a> {
         // by removing them from the changes rollback list
         self.core.make_permanent();
         self.bindings.make_permanent();
+        self.loaded.make_permanent();
         Ok(())
     }
 }

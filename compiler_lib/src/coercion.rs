@@ -125,12 +125,12 @@ impl UnwrapCoercionCallback {
 }
 
 #[derive(Debug)]
-struct SpineCoercion {
+pub struct SpineCoercion {
     // (covariant name, contravariant name) list
-    param_mapping: Vec<(Option<StringId>, Option<StringId>)>,
+    pub param_mapping: Vec<(Option<StringId>, Option<StringId>)>,
 
-    tree: RcParsedType, // direct reference to tree of the RHS for an unwrap func
-    spine_params: ConstructorAppParams<Value>,
+    pub tree: RcParsedType, // direct reference to tree of the RHS for an unwrap func
+    pub spine_params: ConstructorAppParams<Value>,
 }
 impl SpineCoercion {
     fn instantiate<P: Materialize>(
@@ -167,7 +167,7 @@ impl SpineCoercion {
     }
 }
 #[derive(Debug)]
-enum CoercionType<P: Materialize> {
+pub enum CoercionType<P: Materialize> {
     Spine(SpineCoercion),
     Direct(P),
 }
@@ -218,7 +218,7 @@ impl CoercionTargetCategory {
 
 #[derive(Debug)]
 pub struct Coercion<P: Materialize> {
-    coercion: CoercionType<P>,
+    pub coercion: CoercionType<P>,
     pub target_category: CoercionTargetCategory,
 }
 impl<P: Materialize> Coercion<P> {

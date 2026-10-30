@@ -474,6 +474,10 @@ pub struct CustomTyConDef {
     pub unwrap_coercion: Option<Rc<Coercion<Value>>>,
     // Only used for the target type of subsumption expressions.
     pub wrap_coercion: Option<Rc<Coercion<Use>>>,
+
+    /// For types loaded from an imported module's interface, the module that defined the type
+    /// and the type's index within that interface. None for types defined in the current file.
+    pub imported_from: Option<(ImportId, usize)>,
 }
 impl CustomTyConDef {
     pub fn new(name: DottedName, span: Span, scopelvl: ScopeLvl, kind: Kind) -> Self {
@@ -485,6 +489,8 @@ impl CustomTyConDef {
 
             unwrap_coercion: None,
             wrap_coercion: None,
+
+            imported_from: None,
         }
     }
 }
@@ -492,7 +498,7 @@ impl CustomTyConDef {
 pub enum TyConDef {
     Builtin(StringId),
     Custom(CustomTyConDef),
-    Polymorphic(Kind),
+    Polymorphic(Kind, SpineStructureKey),
 }
 impl TyConDef {
     pub fn span(&self) -> Option<Span> {
@@ -506,7 +512,7 @@ impl TyConDef {
         match self {
             TyConDef::Custom(a) => &a.kind,
             TyConDef::Builtin(..) => &Kind::Star,
-            TyConDef::Polymorphic(kind) => kind,
+            TyConDef::Polymorphic(kind, _) => kind,
         }
     }
 }
@@ -553,7 +559,7 @@ impl TyConArena {
             return ind;
         }
 
-        let ind = self.add(TyConDef::Polymorphic(kind.clone()));
+        let ind = self.add(TyConDef::Polymorphic(kind.clone(), key.clone()));
         self.spines.insert(key, ind);
         ind
     }
@@ -562,18 +568,12 @@ impl TyConArena {
         &self.defs[ind.i()]
     }
 
-    pub fn len(&self) -> usize {
-        self.defs.len()
-    }
-
     pub fn get_spine_key(&self, ind: TyConDefInd) -> Option<&SpineStructureKey> {
-        // Doesn't have to be fast because this is only used for error messages.
-        for (key, &val) in self.spines.iter() {
-            if val == ind {
-                return Some(key);
-            }
+        if let TyConDef::Polymorphic(_, key) = self.get(ind) {
+            Some(key)
+        } else {
+            None
         }
-        None
     }
 
     pub fn set_unwrap_coercion(&mut self, ind: TyConDefInd, coercion: Coercion<Value>) -> Result<(), ICE> {

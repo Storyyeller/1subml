@@ -1,0 +1,17 @@
+import B;
+import C;
+print B.apply C.id, (C.pair_id :> [T]. T -> (T, T) with [A=_.T]) 3;
+#### B.ml
+let apply = fun (f: [T]. T -> T) -> f 21 * 2;
+export {
+    apply: ([T]. T -> T) -> int;
+}
+#### C.ml
+let id = fun[T] (x: T) :: T -> x;
+let pair_id = fun[A] (x: A) :: (A, A) -> (x, x);
+export {
+    id: [T]. T -> T;
+    pair_id: [A]. A -> (A, A);
+}
+####
+42 (3, 3)

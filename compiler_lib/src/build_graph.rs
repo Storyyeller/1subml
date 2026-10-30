@@ -61,7 +61,7 @@ impl State {
             self.compile_module(dep, span, files)?;
         }
 
-        self.checker.with(&mut self.strings).check_module_file(id, &ast)?;
+        self.checker.check_module_file(&mut self.strings, id, &ast)?;
         self.compiler.pending_imports.push((id, ast));
 
         self.compiled_modules.insert(id);
@@ -75,7 +75,7 @@ impl State {
             self.compile_module(dep, span, files)?;
         }
 
-        self.checker.with(&mut self.strings).check_script(&ast)?;
+        self.checker.check_script(&mut self.strings, &ast)?;
 
         let mut ctx = Context(&mut self.compiler, &self.strings);
         let js_ast = compile_script(&mut ctx, &ast)?;

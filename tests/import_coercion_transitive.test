@@ -1,0 +1,33 @@
+import B;
+// D is never imported directly, only loaded via B's interface.
+let v = B.mk 21;
+print v.x, (B.mk_box 4).v, B.get (B.mk_box 5);
+#### B.ml
+import D;
+let mk = fun (x: int) -> D.wrap {x};
+let mk_box = fun (x: int) -> D.box x;
+let get = fun (b: D.box[int]) -> b.v;
+export {
+    mk: int -> D.t;
+    mk_box: int -> D.box[int];
+    get: D.box[int] -> int;
+}
+#### D.ml
+type T = {x: int};
+let unwrap = T$;
+let wrap = fun (r: {x: int}) -> T r;
+
+type Box[+T] = {v: T};
+let box_unwrap = Box$;
+let box = fun[T] (x: T) :: Box[T] -> Box {v=x};
+export {
+    type t;
+    unwrap: t => {x: int};
+    wrap: {x: int} -> t;
+
+    type box[+];
+    box_unwrap: [T]. box[T] => {v: T};
+    box: [T]. T -> box[T];
+} implicit{t: unwrap _; box: box_unwrap _}
+####
+21 4 5

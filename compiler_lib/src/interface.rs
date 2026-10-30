@@ -2,18 +2,29 @@
 use std::collections::HashMap;
 use std::iter::zip;
 
+use crate::ast::ImportId;
+use crate::ast::Kind;
+use crate::coercion::*;
 use crate::core::*;
 use crate::spans::*;
+use crate::spines::SpineStructureKey;
 use crate::typeck::TypeBinding;
 use crate::types::*;
+use crate::unwindmap::UnwindMap;
 
 /// The externally visible type of a module file, which is all that importers of the file can see.
 ///
 /// This is a self-contained copy of the type graph reachable from the exported value. Nodes refer
-/// to each other via indices into the nodes list rather than nodes in the TypeCheckerCore.
+/// to each other via indices into the nodes list rather than nodes in the TypeCheckerCore, and
+/// likewise, type constructors are referred to via indices into the tycons list.
 /// Since export types are fully annotated, there are no inference variables, and hence the
 /// flow edges between nodes don't matter and don't need to be copied.
 pub struct Interface {
+    /// Other modules whose types are referenced by this interface.
+    deps: Vec<ImportId>,
+    /// The types defined by this module, i.e. the abstract types of its export.
+    own_tycons: Vec<OwnTyCon>,
+    tycons: Vec<TyConRef>,
     nodes: Vec<InterfaceNode>,
     root: Value,
 }
@@ -23,9 +34,26 @@ enum InterfaceNode {
     Use(UTypeHead, Span),
 }
 
+struct OwnTyCon {
+    name: DottedName,
+    span: Span,
+    kind: Kind,
+    unwrap_coercion: Option<Coercion<Value>>,
+    wrap_coercion: Option<Coercion<Use>>,
+}
+
+enum TyConRef {
+    /// Builtin types have the same index in every TypeCheckerCore.
+    Builtin(TyConDefInd),
+    /// Type defined by the given module (possibly this one), with index into its own_tycons.
+    Custom(ImportId, usize),
+    /// Spine constructors are deduplicated by structure, so we just need to recreate them.
+    Spine(SpineStructureKey, Kind),
+}
+
 impl Interface {
-    pub fn extract(core: &TypeCheckerCore, root: Value) -> Result<Self, ICE> {
-        let mut m = Extractor::default();
+    pub fn extract(core: &TypeCheckerCore, id: ImportId, root: Value) -> Result<Self, ICE> {
+        let mut m = Extractor::new(core, id);
         let root = m.v(root)?;
 
         let mut nodes = Vec::new();
@@ -38,57 +66,199 @@ impl Interface {
             });
         }
 
-        Ok(Self { nodes, root })
-    }
-
-    /// Creates a new copy of the interface types in core, returning the root value.
-    pub fn load(&self, core: &mut TypeCheckerCore) -> Result<Value, ICE> {
-        // First create placeholders for every node, since nodes can refer to each other cyclically.
-        let inds: Vec<_> = self
-            .nodes
-            .iter()
-            .map(|node| match node {
-                InterfaceNode::Value(..) => core.val_placeholder().0,
-                InterfaceNode::Use(..) => core.use_placeholder().0,
-            })
-            .collect();
-
-        let mut m = Loader(&inds);
-        for (node, &ind) in zip(&self.nodes, &inds) {
-            match node {
-                InterfaceNode::Value(head, span) => core.set_val(Value(ind), map_vhead(&mut m, head)?, *span)?,
-                InterfaceNode::Use(head, span) => core.set_use(Use(ind), map_uhead(&mut m, head)?, *span)?,
-            }
-        }
-        m.v(self.root)
+        Ok(Self {
+            deps: m.deps,
+            own_tycons: m.own_tycons,
+            tycons: m.tycons,
+            nodes,
+            root,
+        })
     }
 }
 
-/// Maps core node indices to interface node indices, recording the nodes to copy.
-#[derive(Default)]
-struct Extractor {
+pub struct LoadedModule {
+    root: Value,
+    /// The tycons created for the module's own_tycons.
+    tycons: Vec<TyConDefInd>,
+}
+pub type LoadedModules = UnwindMap<ImportId, LoadedModule>;
+
+/// Returns the exported type of the given module in core, loading it (and the modules whose types
+/// it references) if it hasn't already been loaded. Each module is loaded only once per core so
+/// that its abstract types have a single identity, no matter which path they are imported through.
+pub fn load_module(
+    core: &mut TypeCheckerCore,
+    interfaces: &HashMap<ImportId, Interface>,
+    loaded: &mut LoadedModules,
+    id: ImportId,
+) -> Result<Value, ICE> {
+    if let Some(m) = loaded.get(&id) {
+        return Ok(m.root);
+    }
+
+    let iface = interfaces.get(&id).ok_or_else(ice)?;
+    for &dep in iface.deps.iter() {
+        load_module(core, interfaces, loaded, dep)?;
+    }
+
+    let own: Vec<_> = iface
+        .own_tycons
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            // Imported types are in scope everywhere, so they use the minimum scope level.
+            let mut def = CustomTyConDef::new(t.name, t.span, ScopeLvl::MIN, t.kind.clone());
+            def.imported_from = Some((id, i));
+            core.tycons.add(TyConDef::Custom(def))
+        })
+        .collect();
+
+    let mut tycons = Vec::with_capacity(iface.tycons.len());
+    for r in iface.tycons.iter() {
+        tycons.push(match r {
+            TyConRef::Builtin(ind) => *ind,
+            TyConRef::Custom(owner, i) => {
+                let owner_tycons = if *owner == id {
+                    &own
+                } else {
+                    &loaded.get(owner).ok_or_else(ice)?.tycons
+                };
+                *owner_tycons.get(*i).ok_or_else(ice)?
+            }
+            TyConRef::Spine(key, kind) => core.tycons.add_polymorphic(key.clone(), kind),
+        });
+    }
+
+    // First create placeholders for every node, since nodes can refer to each other cyclically.
+    let inds: Vec<_> = iface
+        .nodes
+        .iter()
+        .map(|node| match node {
+            InterfaceNode::Value(..) => core.val_placeholder().0,
+            InterfaceNode::Use(..) => core.use_placeholder().0,
+        })
+        .collect();
+
+    let mut m = Loader {
+        nodes: &inds,
+        tycons: &tycons,
+    };
+    for (node, &ind) in zip(&iface.nodes, &inds) {
+        match node {
+            InterfaceNode::Value(head, span) => core.set_val(Value(ind), map_vhead(&mut m, head)?, *span)?,
+            InterfaceNode::Use(head, span) => core.set_use(Use(ind), map_uhead(&mut m, head)?, *span)?,
+        }
+    }
+
+    for (&ind, t) in zip(&own, &iface.own_tycons) {
+        if let Some(c) = &t.unwrap_coercion {
+            core.tycons.set_unwrap_coercion(ind, map_unwrap_coercion(&mut m, c)?)?;
+        }
+        if let Some(c) = &t.wrap_coercion {
+            core.tycons.set_wrap_coercion(ind, map_wrap_coercion(&mut m, c)?)?;
+        }
+    }
+
+    let root = m.v(iface.root)?;
+    loaded.insert(id, LoadedModule { root, tycons: own });
+    Ok(root)
+}
+
+/// Maps core node and tycon indices to interface indices, recording the nodes to copy.
+struct Extractor<'a> {
+    core: &'a TypeCheckerCore,
+    id: ImportId,
+
     m: HashMap<TypeNodeInd, TypeNodeInd>,
     revm: Vec<TypeNodeInd>, // values of m index into this table and return the original (core) node index
+
+    tycon_m: HashMap<TyConDefInd, TyConDefInd>,
+    tycons: Vec<TyConRef>,
+    own_tycons: Vec<OwnTyCon>,
+    deps: Vec<ImportId>,
 }
-impl NodeMap for Extractor {
+impl<'a> Extractor<'a> {
+    fn new(core: &'a TypeCheckerCore, id: ImportId) -> Self {
+        Self {
+            core,
+            id,
+            m: HashMap::new(),
+            revm: Vec::new(),
+            tycon_m: HashMap::new(),
+            tycons: Vec::new(),
+            own_tycons: Vec::new(),
+            deps: Vec::new(),
+        }
+    }
+}
+impl NodeMap for Extractor<'_> {
     fn map(&mut self, ind: TypeNodeInd) -> Result<TypeNodeInd, ICE> {
         Ok(*self.m.entry(ind).or_insert_with(|| {
             self.revm.push(ind);
             TypeNodeInd::new(self.revm.len() - 1)
         }))
     }
+
+    fn tycon(&mut self, ind: TyConDefInd) -> Result<TyConDefInd, ICE> {
+        if let Some(&i) = self.tycon_m.get(&ind) {
+            return Ok(i);
+        }
+
+        let r = match self.core.tycons.get(ind) {
+            TyConDef::Builtin(..) => TyConRef::Builtin(ind),
+            TyConDef::Polymorphic(kind, key) => TyConRef::Spine(key.clone(), kind.clone()),
+            TyConDef::Custom(def) => {
+                if let Some((owner, i)) = def.imported_from {
+                    if !self.deps.contains(&owner) {
+                        self.deps.push(owner);
+                    }
+                    TyConRef::Custom(owner, i)
+                } else {
+                    // Since export types can't refer to local types, this must be one of the
+                    // export's abstract types, and hence is part of this module's interface.
+                    // Coercions only contain nodes, not tycons, so mapping them can't recurse here.
+                    let own = OwnTyCon {
+                        name: def.name,
+                        span: def.span,
+                        kind: def.kind.clone(),
+                        unwrap_coercion: def
+                            .unwrap_coercion
+                            .as_deref()
+                            .map(|c| map_unwrap_coercion(self, c))
+                            .transpose()?,
+                        wrap_coercion: def.wrap_coercion.as_deref().map(|c| map_wrap_coercion(self, c)).transpose()?,
+                    };
+                    self.own_tycons.push(own);
+                    TyConRef::Custom(self.id, self.own_tycons.len() - 1)
+                }
+            }
+        };
+
+        let i = TyConDefInd::new(self.tycons.len());
+        self.tycons.push(r);
+        self.tycon_m.insert(ind, i);
+        Ok(i)
+    }
 }
 
-/// Maps interface node indices to the newly created core nodes.
-struct Loader<'a>(&'a [TypeNodeInd]);
+/// Maps interface indices to the newly created core nodes and tycons.
+struct Loader<'a> {
+    nodes: &'a [TypeNodeInd],
+    tycons: &'a [TyConDefInd],
+}
 impl NodeMap for Loader<'_> {
     fn map(&mut self, ind: TypeNodeInd) -> Result<TypeNodeInd, ICE> {
-        self.0.get(ind.i()).copied().ok_or_else(ice)
+        self.nodes.get(ind.i()).copied().ok_or_else(ice)
+    }
+
+    fn tycon(&mut self, ind: TyConDefInd) -> Result<TyConDefInd, ICE> {
+        self.tycons.get(ind.i()).copied().ok_or_else(ice)
     }
 }
 
 trait NodeMap {
     fn map(&mut self, ind: TypeNodeInd) -> Result<TypeNodeInd, ICE>;
+    fn tycon(&mut self, ind: TyConDefInd) -> Result<TyConDefInd, ICE>;
 
     // TOP and BOT have no corresponding node and are left as is.
     fn v(&mut self, v: Value) -> Result<Value, ICE> {
@@ -115,6 +285,43 @@ fn map_uparams(m: &mut impl NodeMap, params: &ConstructorAppParams<Use>) -> Resu
     Ok(ConstructorAppParams::new(new))
 }
 
+fn map_con_data(m: &mut impl NodeMap, data: &ConstructorData) -> Result<ConstructorData, ICE> {
+    // Spine templates don't contain any nodes or tycons, so they can be shared.
+    let mut data = data.clone();
+    data.category = m.tycon(data.category)?;
+    Ok(data)
+}
+
+fn map_spine_coercion(m: &mut impl NodeMap, c: &SpineCoercion) -> Result<SpineCoercion, ICE> {
+    Ok(SpineCoercion {
+        param_mapping: c.param_mapping.clone(),
+        tree: c.tree.clone(),
+        spine_params: map_vparams(m, &c.spine_params)?,
+    })
+}
+
+fn map_unwrap_coercion(m: &mut impl NodeMap, c: &Coercion<Value>) -> Result<Coercion<Value>, ICE> {
+    let coercion = match &c.coercion {
+        CoercionType::Spine(s) => CoercionType::Spine(map_spine_coercion(m, s)?),
+        CoercionType::Direct(v) => CoercionType::Direct(m.v(*v)?),
+    };
+    Ok(Coercion {
+        coercion,
+        target_category: c.target_category,
+    })
+}
+
+fn map_wrap_coercion(m: &mut impl NodeMap, c: &Coercion<Use>) -> Result<Coercion<Use>, ICE> {
+    let coercion = match &c.coercion {
+        CoercionType::Spine(s) => CoercionType::Spine(map_spine_coercion(m, s)?),
+        CoercionType::Direct(u) => CoercionType::Direct(m.u(*u)?),
+    };
+    Ok(Coercion {
+        coercion,
+        target_category: c.target_category,
+    })
+}
+
 fn map_vhead(m: &mut impl NodeMap, head: &VTypeHead) -> Result<VTypeHead, ICE> {
     use VTypeHead::*;
     Ok(match head {
@@ -134,7 +341,7 @@ fn map_vhead(m: &mut impl NodeMap, head: &VTypeHead) -> Result<VTypeHead, ICE> {
             let mut new_aliases = HashMap::with_capacity(aliases.len());
             for (&name, binding) in aliases.iter() {
                 let binding = match binding {
-                    TypeBinding::Con(ind) => TypeBinding::Con(*ind),
+                    TypeBinding::Con(ind) => TypeBinding::Con(m.tycon(*ind)?),
                     TypeBinding::Types((v, u), kind) => TypeBinding::Types((m.v(*v)?, m.u(*u)?), kind.clone()),
                 };
                 new_aliases.insert(name, binding);
@@ -151,7 +358,7 @@ fn map_vhead(m: &mut impl NodeMap, head: &VTypeHead) -> Result<VTypeHead, ICE> {
             kind: data.kind.clone(),
             params: map_vparams(m, &data.params)?,
         }),
-        VTypeConstructor(data) => VTypeConstructor(data.clone()),
+        VTypeConstructor(data) => VTypeConstructor(map_con_data(m, data)?),
         // Ephemeral poly types only exist in the types compared by subsumption checks.
         VEphemeralPoly(..) => return Err(ice()),
     })
@@ -190,7 +397,7 @@ fn map_uhead(m: &mut impl NodeMap, head: &UTypeHead) -> Result<UTypeHead, ICE> {
             kind: data.kind.clone(),
             params: map_uparams(m, &data.params)?,
         }),
-        UTypeConstructor(data) => UTypeConstructor(data.clone()),
+        UTypeConstructor(data) => UTypeConstructor(map_con_data(m, data)?),
         // Intersections are only created by match patterns and filters by unification.
         UIntersection(..) | UFilterOutConstructors(..) => return Err(ice()),
         // Ephemeral poly types only exist in the types compared by subsumption checks.

@@ -1,0 +1,26 @@
+import A;
+print A.x;
+#### A.ml
+let x = 1;
+export {
+    x: str;
+}
+####
+TypeError: Value is required to have type str here:
+let x = 1;
+export {
+    x: str;
+       ^~~  
+}
+However, that value may have type int here:
+let x = 1;
+        ^  
+export {
+    x: str;
+Note: Type mismatch was detected starting from this expression:
+let x = 1;
+export {
+       ^~
+    x: str;
+}
+~

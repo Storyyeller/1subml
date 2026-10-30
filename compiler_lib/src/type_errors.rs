@@ -395,7 +395,7 @@ fn constructor_err<'a>(
     Ok(match cdef {
         TyConDef::Builtin(name) => DissectedTypeForErr::new3(Builtin(*name), kind, None),
         TyConDef::Custom(data) => DissectedTypeForErr::new1(Named(data.name, data.span)),
-        TyConDef::Polymorphic(_) => {
+        TyConDef::Polymorphic(..) => {
             let spine = ctor.spine.as_deref().ok_or_else(ice)?;
             let category = match spine.template {
                 SpineContents::Func(..) => Func,

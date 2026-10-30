@@ -15,8 +15,6 @@ type Result<T> = std::result::Result<T, SpannedError>;
 struct ExportTypeChecker<'a> {
     core: &'a TypeCheckerCore,
     strings: &'a lasso::Rodeo,
-    /// Custom tycons with index >= first_local_tycon were defined in the current file.
-    first_local_tycon: usize,
     /// Nodes with index >= first_export_node were created while parsing the export type itself,
     /// while older nodes come from type aliases or imports.
     first_export_node: usize,
@@ -33,10 +31,10 @@ impl ExportTypeChecker<'_> {
     }
 
     fn check_tycon(&self, ind: TyConDefInd, use_span: Span) -> Result<()> {
-        if ind.i() < self.first_local_tycon {
-            return Ok(());
-        }
-        if let TyConDef::Custom(def) = self.core.tycons.get(ind) {
+        // Custom tycons which weren't loaded from an imported module were defined in the current file.
+        if let TyConDef::Custom(def) = self.core.tycons.get(ind)
+            && def.imported_from.is_none()
+        {
             let name = def.name.to_str(self.strings);
             return Err(SpannedError::new2(
                 "TypeError: Export type annotation refers to file-local type.\nHint: Consider exporting the type as an abstract type, e.g. export {type T; ...};",
@@ -179,7 +177,6 @@ impl ExportTypeChecker<'_> {
 pub fn check_export_type(
     core: &TypeCheckerCore,
     strings: &lasso::Rodeo,
-    first_local_tycon: usize,
     first_export_node: usize,
     ty: Value,
     span: Span,
@@ -187,7 +184,6 @@ pub fn check_export_type(
     let mut checker = ExportTypeChecker {
         core,
         strings,
-        first_local_tycon,
         first_export_node,
         seen: HashSet::new(),
         stack: Vec::new(),
