@@ -20,8 +20,6 @@ use crate::unwindmap::UnwindMap;
 /// Since export types are fully annotated, there are no inference variables, and hence the
 /// flow edges between nodes don't matter and don't need to be copied.
 pub struct Interface {
-    /// Other modules whose types are referenced by this interface.
-    deps: Vec<ImportId>,
     /// The types defined by this module, i.e. the abstract types of its export.
     own_tycons: Vec<OwnTyCon>,
     tycons: Vec<TyConRef>,
@@ -67,7 +65,6 @@ impl Interface {
         }
 
         Ok(Self {
-            deps: m.deps,
             own_tycons: m.own_tycons,
             tycons: m.tycons,
             nodes,
@@ -97,9 +94,6 @@ pub fn load_module(
     }
 
     let iface = interfaces.get(&id).ok_or_else(ice)?;
-    for &dep in iface.deps.iter() {
-        load_module(core, interfaces, loaded, dep)?;
-    }
 
     let own: Vec<_> = iface
         .own_tycons
@@ -121,6 +115,8 @@ pub fn load_module(
                 let owner_tycons = if *owner == id {
                     &own
                 } else {
+                    // Types defined by other modules require loading those modules first.
+                    load_module(core, interfaces, loaded, *owner)?;
                     &loaded.get(owner).ok_or_else(ice)?.tycons
                 };
                 *owner_tycons.get(*i).ok_or_else(ice)?
@@ -175,7 +171,6 @@ struct Extractor<'a> {
     tycon_m: HashMap<TyConDefInd, TyConDefInd>,
     tycons: Vec<TyConRef>,
     own_tycons: Vec<OwnTyCon>,
-    deps: Vec<ImportId>,
 }
 impl<'a> Extractor<'a> {
     fn new(core: &'a TypeCheckerCore, id: ImportId) -> Self {
@@ -187,7 +182,6 @@ impl<'a> Extractor<'a> {
             tycon_m: HashMap::new(),
             tycons: Vec::new(),
             own_tycons: Vec::new(),
-            deps: Vec::new(),
         }
     }
 }
@@ -209,9 +203,6 @@ impl NodeMap for Extractor<'_> {
             TyConDef::Polymorphic(kind, key) => TyConRef::Spine(key.clone(), kind.clone()),
             TyConDef::Custom(def) => {
                 if let Some((owner, i)) = def.imported_from {
-                    if !self.deps.contains(&owner) {
-                        self.deps.push(owner);
-                    }
                     TyConRef::Custom(owner, i)
                 } else {
                     // Since export types can't refer to local types, this must be one of the
