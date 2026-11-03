@@ -200,17 +200,14 @@ impl TypeCheckerCore {
         let ty = ConstructorData::new(ty);
         self.new_use_with_src(UTypeHead::UTypeConstructor(ty), span, src)
     }
-    pub fn simple(&mut self, ty: TyConDefInd, span: Span) -> (Value, Use) {
-        (self.simple_val(ty, span), self.simple_use(ty, span, UseSrc::None))
+    pub fn con_pair(&mut self, data: ConstructorData, span: Span) -> (Value, Use) {
+        let v = self.new_val(VTypeHead::VTypeConstructor(data.clone()), span);
+        let u = self.new_use(UTypeHead::UTypeConstructor(data), span);
+        (v, u)
     }
 
-    pub fn simple_restamp(&mut self, ty: TyConDefInd, span: Span) -> (Value, Use) {
-        let mut ty = ConstructorData::new(ty);
-        ty.restamp = true;
-
-        let v = self.new_val(VTypeHead::VTypeConstructor(ty.clone()), span);
-        let u = self.new_use(UTypeHead::UTypeConstructor(ty), span);
-        (v, u)
+    pub fn simple(&mut self, ty: TyConDefInd, span: Span) -> (Value, Use) {
+        self.con_pair(ConstructorData::new(ty), span)
     }
 
     pub fn obj_use(&mut self, fields: Vec<(StringId, (Use, Option<Value>, Span))>, span: Span) -> Use {

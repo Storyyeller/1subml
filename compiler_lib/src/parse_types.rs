@@ -689,7 +689,9 @@ impl<'a> TypeParser<'a> {
         let loc = self.new_source_loc();
         let span = def.name_span;
 
-        let lhs_construtor_node = Rc::new((span, ParsedTypeHead::Type(self.core.simple_restamp(tycon_ind, span))));
+        let mut lhs_con_data = ConstructorData::new(tycon_ind);
+        lhs_con_data.restamp = true;
+        let lhs_construtor_node = Rc::new((span, ParsedTypeHead::Type(self.core.con_pair(lhs_con_data, span))));
         let mut lhs_params_nodes = Vec::new();
         let mut tparams = TypeParamsBuilder::new();
         for p in def.params.iter() {

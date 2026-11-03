@@ -96,9 +96,7 @@ pub fn finish_polymorphic_type(
     };
 
     // Build the RcParsedType for the new spine constructor (and params if applicable)
-    let v = core.new_val(VTypeHead::VTypeConstructor(cdata.clone()), span);
-    let u = core.new_use(UTypeHead::UTypeConstructor(cdata), span);
-    let con_tree = Rc::new((span, ParsedTypeHead::Type((v, u))));
+    let con_tree = Rc::new((span, ParsedTypeHead::Type(core.con_pair(cdata, span))));
     match &kind {
         Kind::Star => Ok(con_tree),
         Kind::Arrow(params) => {
