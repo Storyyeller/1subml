@@ -94,7 +94,7 @@ pub enum DissectedType {
 }
 
 impl TypeCheckerCore {
-    pub fn v_dissect_sub(&self, v: Value) -> Result<(DissectedType, Option<&ConstructorAppParams<Value>>), ICE> {
+    pub fn v_dissect(&self, v: Value) -> Result<(DissectedType, Option<&ConstructorAppParams<Value>>), ICE> {
         use DissectedType::*;
         let vhead = match self.get_val_or_hole(v)? {
             ValOrHole::Never => return Ok((Never, None)),
@@ -106,7 +106,7 @@ impl TypeCheckerCore {
         let mut params = None;
         let dt = match vhead {
             VConstructorApplication(data) => {
-                let sub = self.v_dissect_sub(data.tycon)?;
+                let sub = self.v_dissect(data.tycon)?;
                 if sub.1.is_some() {
                     return Err(ice());
                 }
@@ -125,10 +125,6 @@ impl TypeCheckerCore {
         Ok((dt, params))
     }
 
-    pub fn v_dissect(&self, v: Value) -> Result<(DissectedType, Option<&ConstructorAppParams<Value>>), ICE> {
-        self.v_dissect_sub(v)
-    }
-
     pub fn v_as_spine_or_type(&self, v: Value) -> Result<LoadedSpineOrType<Value>, ICE> {
         if let (DissectedType::Constructor(data), params) = self.v_dissect(v)?
             && let Some(spine) = data.spine
@@ -138,7 +134,7 @@ impl TypeCheckerCore {
         Ok(LoadedSpineOrType::Type(v))
     }
 
-    pub fn u_dissect_sub(&self, u: Use) -> Result<(DissectedType, Option<&ConstructorAppParams<Use>>), ICE> {
+    pub fn u_dissect(&self, u: Use) -> Result<(DissectedType, Option<&ConstructorAppParams<Use>>), ICE> {
         use DissectedType::*;
         let uhead = match self.get_use_or_hole(u)? {
             UseOrHole::Any => return Ok((Any, None)),
@@ -151,7 +147,7 @@ impl TypeCheckerCore {
         let mut params = None;
         let dt = match uhead {
             UConstructorApplication(data) => {
-                let sub = self.u_dissect_sub(data.tycon)?;
+                let sub = self.u_dissect(data.tycon)?;
                 if sub.1.is_some() {
                     return Err(ice());
                 }
@@ -170,10 +166,6 @@ impl TypeCheckerCore {
             UIntersection(..) => Unknown,
         };
         Ok((dt, params))
-    }
-
-    pub fn u_dissect(&self, u: Use) -> Result<(DissectedType, Option<&ConstructorAppParams<Use>>), ICE> {
-        self.u_dissect_sub(u)
     }
 }
 

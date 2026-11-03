@@ -206,12 +206,12 @@ impl CoercionTargetCategory {
     }
 
     pub fn parse_v(core: &TypeCheckerCore, ty: Value) -> Result<Self, ICE> {
-        let (dt, params) = core.v_dissect_sub(ty)?;
+        let (dt, params) = core.v_dissect(ty)?;
         Ok(Self::new(dt, params.is_some()))
     }
 
     pub fn parse_u(core: &TypeCheckerCore, ty: Use) -> Result<Self, ICE> {
-        let (dt, params) = core.u_dissect_sub(ty)?;
+        let (dt, params) = core.u_dissect(ty)?;
         Ok(Self::new(dt, params.is_some()))
     }
 }

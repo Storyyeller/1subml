@@ -172,7 +172,7 @@ pub fn create_unification_nodes(
 
     lhs: Value,
 ) -> Result<(), SpannedError> {
-    let (head, params) = core.v_dissect_sub(lhs)?;
+    let (head, params) = core.v_dissect(lhs)?;
     let params = params.cloned();
     use DissectedType::*;
     match head {
