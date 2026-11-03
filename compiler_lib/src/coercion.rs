@@ -331,7 +331,7 @@ pub fn parse_and_register_coercion(
     let ckey = ComparisonKey(span);
 
     let top = core.v_as_spine_or_type(f)?;
-    let (intantiated, m, pcount) = match &top {
+    let (instantiated, m, pcount) = match &top {
         LoadedSpineOrType::Spine(spine, params) => {
             let (ty, m) = spine
                 .template
@@ -349,7 +349,7 @@ pub fn parse_and_register_coercion(
             prop: FuncProperties { is_identity: true },
         },
         _,
-    ) = core.get_val_or_hole(intantiated)?
+    ) = core.get_val_or_hole(instantiated)?
     {
         (arg, ret)
     } else {
