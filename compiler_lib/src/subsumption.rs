@@ -207,13 +207,8 @@ fn instantiate_spine_func(
     spine: Rc<SpineConstructor>,
     params: ConstructorAppParams<Value>,
 ) -> Result<Value, ICE> {
-    let mut lhs_flat = Vec::new();
-    for (_kind, name) in spine.poly_params.iter() {
-        lhs_flat.push(*name);
-    }
-
     let mut lhs_replacements = Replacements::new(None);
-    for name in lhs_flat {
+    for &(_, name) in spine.poly_params.iter() {
         let hole_src = HoleSrc::AddFuncCoerce(lhs_expr_span, name);
         let p = core.var(hole_src, scopelvl);
         lhs_replacements.add(name, p);
