@@ -367,11 +367,11 @@ fn to_type(
 // So we need to track which bindings are defined in all cases for an arm, and take the union of their types.
 struct BindingList(Span, Option<Vec<Value>>);
 pub struct MergedBindingsForArm {
-    m: HashMap<StringId, BindingList>,
+    m: OrderedMap<StringId, BindingList>,
 }
 impl MergedBindingsForArm {
     fn new() -> Self {
-        Self { m: HashMap::new() }
+        Self { m: OrderedMap::new() }
     }
 
     fn add_first(&mut self, bindings: &BindingTypes) {
@@ -383,7 +383,7 @@ impl MergedBindingsForArm {
     fn add_subsequent(&mut self, bindings: &BindingTypes) {
         let temp = bindings.iter().copied().collect::<HashMap<_, _>>();
 
-        for (name, list) in self.m.iter_mut() {
+        for (name, list) in self.m.m.iter_mut() {
             if let Some((_, v)) = temp.get(name) {
                 if let Some(vals) = &mut list.1 {
                     vals.push(*v);
@@ -394,8 +394,8 @@ impl MergedBindingsForArm {
         }
 
         // Names that weren't bound by the first case aren't bound in all cases, so hide them too.
-        for (name, (span, _)) in temp {
-            self.m.entry(name).or_insert(BindingList(span, None));
+        for &(name, (span, _)) in bindings {
+            self.m.entry_or_insert_with(name, || BindingList(span, None));
         }
     }
 
