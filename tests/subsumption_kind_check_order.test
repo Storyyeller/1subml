@@ -1,0 +1,19 @@
+let _ = fun x -> (
+    let y: [T]. (any, T) -> (never, T) = x;
+    (y :> [A[+]; B[+]; C[+]]. ((A[int], B[int], C[int]), any) -> ((A[int], B[int], C[int]), never)
+        with [T={A:_.A; B:_.B; C:_.C}])
+);
+####
+TypeError: Type constructor has 0 parameters here:
+    let y: [T]. (any, T) -> (never, T) = x;
+    (y :> [A[+]; B[+]; C[+]]. ((A[int], B[int], C[int]), any) -> ((A[int], B[int], C[int]), never)
+        with [T={A:_.A; B:_.B; C:_.C}])
+                 ^                      
+);
+Note: But it is expected to have 1 parameters here:
+let _ = fun x -> (
+    let y: [T]. (any, T) -> (never, T) = x;
+    (y :> [A[+]; B[+]; C[+]]. ((A[int], B[int], C[int]), any) -> ((A[int], B[int], C[int]), never)
+            ^~~                                                                                    
+        with [T={A:_.A; B:_.B; C:_.C}])
+);

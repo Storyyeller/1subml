@@ -139,17 +139,17 @@ fn func_subsumption_sub(
     rhs_spine: &Option<Rc<SpineConstructor>>,
     lhs_replacements: &mut Replacements,
 ) -> Result<(), SpannedError> {
+    // Iterate over rhs params to verify their kinds and build a lookup map
     let mut rhs_kinds = HashMap::new();
     if let Some(rhs_spine) = rhs_spine {
+        let mut temp = HashMap::new();
+        let ph_map = subs.placeholder_kinds.as_mut().map(|phs| &mut phs.m).unwrap_or(&mut temp);
+
         for (kind, name) in rhs_spine.poly_params.iter() {
             rhs_kinds.insert(*name, kind);
-        }
-    }
 
-    // Make sure that the actual kinds match the expected kinds of any placeholders.
-    if let Some(phs) = &mut subs.placeholder_kinds {
-        for (name, expected) in phs.m.iter_mut() {
-            if let Some(kind) = rhs_kinds.get(name) {
+            // Make sure that the actual kinds match the expected kinds of any placeholders.
+            if let Some(expected) = ph_map.get_mut(name) {
                 expected.check(kind)?;
             }
         }
