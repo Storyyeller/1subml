@@ -46,4 +46,13 @@ impl<K: Eq + std::hash::Hash + Clone, V> OrderedMap<K, V> {
         // since journal removal may have left extra keys in the list.
         self.keys.retain(|k| self.m.contains_key(k));
     }
+
+    pub fn len(&self) -> usize {
+        self.keys.len()
+    }
+}
+impl<K: Eq + std::hash::Hash + Clone, V> Default for OrderedMap<K, V> {
+    fn default() -> Self {
+        Self::new()
+    }
 }

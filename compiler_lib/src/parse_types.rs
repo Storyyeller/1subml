@@ -12,6 +12,7 @@ use crate::instantiate::ConOrTypes;
 use crate::instantiate::TreeMaterializerState;
 use crate::kinds::KindVar;
 use crate::kinds::kinds_are_equal;
+use crate::ordered_map::OrderedMap;
 use crate::prune_unused_poly_vars::*;
 use crate::spans::Span;
 use crate::spans::Spanned;
@@ -516,7 +517,7 @@ pub struct ParsedTypeSubstitutions {
 
 #[derive(Default)]
 struct PatternBindings {
-    vars: HashMap<StringId, (Span, RcParsedType)>,
+    vars: OrderedMap<StringId, (Span, RcParsedType)>,
 }
 impl PatternBindings {
     fn insert_var(&mut self, name: StringId, span: Span, ty: RcParsedType) -> Result<()> {
