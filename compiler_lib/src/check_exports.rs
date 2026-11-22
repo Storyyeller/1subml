@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Robert Grosse. All rights reserved.
+use std::collections::HashMap;
 use std::collections::HashSet;
 
+use crate::ast::StringId;
 use crate::core::*;
 use crate::spans::*;
 use crate::type_errors::HoleSrc;
@@ -24,6 +26,15 @@ struct ExportTypeChecker<'a> {
     stack: Vec<(TypeNodeInd, Span)>,
 }
 impl ExportTypeChecker<'_> {
+    /// Returns the entries of a map sorted by name, so that the traversal order (and hence which
+    /// error gets reported) doesn't depend on hash iteration order. Sorts by the resolved string
+    /// rather than the StringId to match the order used for templates (see sort_and_dedup).
+    fn sorted<'m, T>(&self, m: &'m HashMap<StringId, T>) -> Vec<&'m T> {
+        let mut v: Vec<_> = m.iter().collect();
+        v.sort_by_key(|(name, _)| self.strings.resolve(name));
+        v.into_iter().map(|(_, t)| t).collect()
+    }
+
     fn push(&mut self, ind: TypeNodeInd, ref_span: Span) {
         if self.seen.insert(ind) {
             self.stack.push((ind, ref_span));
@@ -93,14 +104,14 @@ impl ExportTypeChecker<'_> {
                         self.push(ret.0, ref_span);
                     }
                     VObj { fields, aliases } => {
-                        for (v, u, field_span) in fields.values() {
+                        for (v, u, field_span) in self.sorted(fields) {
                             let ref_span = if is_export_node { *field_span } else { ref_span };
                             self.push(v.0, ref_span);
                             if let Some(u) = u {
                                 self.push(u.0, ref_span);
                             }
                         }
-                        for binding in aliases.values() {
+                        for binding in self.sorted(aliases) {
                             self.check_binding(binding, ref_span)?;
                         }
                     }
@@ -145,7 +156,7 @@ impl ExportTypeChecker<'_> {
                         if !data.case_wildcards.is_empty() || data.wildcard.is_some() {
                             return Err(ice().into());
                         }
-                        for u in data.cases.values() {
+                        for u in self.sorted(&data.cases) {
                             self.push(u.0, ref_span);
                         }
                     }
