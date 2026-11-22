@@ -4,6 +4,7 @@ use std::iter::zip;
 
 use crate::ast::ImportId;
 use crate::ast::Kind;
+use crate::ast::StringId;
 use crate::coercion::*;
 use crate::core::*;
 use crate::spans::*;
@@ -50,8 +51,8 @@ enum TyConRef {
 }
 
 impl Interface {
-    pub fn extract(core: &TypeCheckerCore, id: ImportId, root: Value) -> Result<Self, ICE> {
-        let mut m = Extractor::new(core, id);
+    pub fn extract(core: &TypeCheckerCore, strings: &lasso::Rodeo, id: ImportId, root: Value) -> Result<Self, ICE> {
+        let mut m = Extractor::new(core, strings, id);
         let root = m.v(root)?;
 
         let mut nodes = Vec::new();
@@ -163,6 +164,7 @@ pub fn load_module(
 /// Maps core node and tycon indices to interface indices, recording the nodes to copy.
 struct Extractor<'a> {
     core: &'a TypeCheckerCore,
+    strings: &'a lasso::Rodeo,
     id: ImportId,
 
     m: HashMap<TypeNodeInd, TypeNodeInd>,
@@ -173,9 +175,10 @@ struct Extractor<'a> {
     own_tycons: Vec<OwnTyCon>,
 }
 impl<'a> Extractor<'a> {
-    fn new(core: &'a TypeCheckerCore, id: ImportId) -> Self {
+    fn new(core: &'a TypeCheckerCore, strings: &'a lasso::Rodeo, id: ImportId) -> Self {
         Self {
             core,
+            strings,
             id,
             m: HashMap::new(),
             revm: Vec::new(),
@@ -191,6 +194,10 @@ impl NodeMap for Extractor<'_> {
             self.revm.push(ind);
             TypeNodeInd::new(self.revm.len() - 1)
         }))
+    }
+
+    fn sort_names(&self, names: &mut [StringId]) {
+        names.sort_by_key(|name| self.strings.resolve(name));
     }
 
     fn tycon(&mut self, ind: TyConDefInd) -> Result<TyConDefInd, ICE> {
@@ -250,6 +257,13 @@ impl NodeMap for Loader<'_> {
 trait NodeMap {
     fn map(&mut self, ind: TypeNodeInd) -> Result<TypeNodeInd, ICE>;
     fn tycon(&mut self, ind: TyConDefInd) -> Result<TyConDefInd, ICE>;
+
+    /// Orders the names of map-stored children (record fields and aliases, case tags) before
+    /// they are mapped. For the Extractor, mapping order determines the interface's node and
+    /// tycon numbering, so it sorts them to avoid depending on hash iteration order. Sorts by the
+    /// resolved string rather than the StringId to match the order used for templates (see
+    /// sort_and_dedup). The Loader's mapping is a pure lookup, so it can leave them as is.
+    fn sort_names(&self, _names: &mut [StringId]) {}
 
     // TOP and BOT have no corresponding node and are left as is.
     fn v(&mut self, v: Value) -> Result<Value, ICE> {
@@ -324,13 +338,19 @@ fn map_vhead(m: &mut impl NodeMap, head: &VTypeHead) -> Result<VTypeHead, ICE> {
             prop: *prop,
         },
         VObj { fields, aliases } => {
+            let mut names: Vec<_> = fields.keys().copied().collect();
+            m.sort_names(&mut names);
             let mut new_fields = HashMap::with_capacity(fields.len());
-            for (&name, &(v, u, span)) in fields.iter() {
+            for name in names {
+                let &(v, u, span) = fields.get(&name).ok_or_else(ice)?;
                 new_fields.insert(name, (m.v(v)?, u.map(|u| m.u(u)).transpose()?, span));
             }
 
+            let mut names: Vec<_> = aliases.keys().copied().collect();
+            m.sort_names(&mut names);
             let mut new_aliases = HashMap::with_capacity(aliases.len());
-            for (&name, binding) in aliases.iter() {
+            for name in names {
+                let binding = aliases.get(&name).ok_or_else(ice)?;
                 let binding = match binding {
                     TypeBinding::Con(ind) => TypeBinding::Con(m.tycon(*ind)?),
                     TypeBinding::Types((v, u), kind) => TypeBinding::Types((m.v(*v)?, m.u(*u)?), kind.clone()),
@@ -377,8 +397,11 @@ fn map_uhead(m: &mut impl NodeMap, head: &UTypeHead) -> Result<UTypeHead, ICE> {
                 return Err(ice());
             }
 
+            let mut names: Vec<_> = data.cases.keys().copied().collect();
+            m.sort_names(&mut names);
             let mut new = data.clone();
-            for u in new.cases.values_mut() {
+            for name in names {
+                let u = new.cases.get_mut(&name).ok_or_else(ice)?;
                 *u = m.u(*u)?;
             }
             UCase(new)

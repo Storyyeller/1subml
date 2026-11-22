@@ -1053,7 +1053,7 @@ impl<'a> Typeck<'a> {
         };
 
         // Importers only see the exported types, not the original type graph.
-        Ok(Interface::extract(self.core, id, new)?)
+        Ok(Interface::extract(self.core, self.strings, id, new)?)
     }
 
     fn check_script(&mut self, parsed: &ast::File) -> Result<()> {
