@@ -87,9 +87,9 @@ impl<I: NodeIndex, ExtNodeData, ExtEdgeData: EdgeDataTrait<I, ExtNodeData>> Reac
         let mut work = vec![(lhs, rhs, edge_val)];
 
         while let Some((lhs, rhs, mut edge_val)) = work.pop() {
-            if lhs == rhs {
-                continue;
-            }
+            // if lhs == rhs {
+            //     continue;
+            // }
 
             let old_edge = self.nodes[lhs.to_usize()].flows_to.m.get_mut(&rhs);
             if let Some(old) = old_edge {

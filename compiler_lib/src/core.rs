@@ -133,6 +133,10 @@ impl TypeCheckerCore {
 
             // Check if adding that edge resulted in any new type pairs needing to be checked
             while let Some((lhs_ind, rhs_ind, mut edge_context)) = type_pairs_to_check.pop() {
+                if lhs_ind == rhs_ind {
+                    continue;
+                }
+
                 let mut refs = self.r.get_mut_pair(lhs_ind, rhs_ind).ok_or_else(ice)?;
 
                 let lhs = Value(lhs_ind);

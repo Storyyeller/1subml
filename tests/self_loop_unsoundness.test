@@ -1,0 +1,41 @@
+  let r = {mut h = fun _ -> ()};
+  let foo = fun [T] (t: T) :: (any -> T) -> (
+    let saved = {mut v: T = t};
+    let g = fun y -> (
+      let old = r.h;
+      r.h <- fun _ -> ();
+      old y;
+      saved.v <- y
+    );
+    g t;
+    r.h <- g;
+    fun _ -> saved.v
+  );
+  let get = foo 1;
+  foo "hello";
+  print (1 + get 0);
+####
+TypeError: Type T defined here escapes its scope.
+  let r = {mut h = fun _ -> ()};
+  let foo = fun [T] (t: T) :: (any -> T) -> (
+                 ^                            
+    let saved = {mut v: T = t};
+    let g = fun y -> (
+Note: A value of this type originates here:
+  let r = {mut h = fun _ -> ()};
+  let foo = fun [T] (t: T) :: (any -> T) -> (
+                        ^                     
+    let saved = {mut v: T = t};
+    let g = fun y -> (
+Note: And is consumed here after escaping the defining scope:
+  let r = {mut h = fun _ -> ()};
+  let foo = fun [T] (t: T) :: (any -> T) -> (
+    let saved = {mut v: T = t};
+                        ^       
+    let g = fun y -> (
+      let old = r.h;
+Hint: To narrow down the cause of the type mismatch, consider adding an explicit type annotation here:
+  let r = {mut h: _ = fun _ -> ()};
+                +++                 
+  let foo = fun [T] (t: T) :: (any -> T) -> (
+    let saved = {mut v: T = t};
